@@ -31,6 +31,7 @@ import {
   PRODUCTS_UPDATED_EVENT,
 } from "@/data/productsData";
 import { formatCurrency, VehicleType } from "@/data/servicesData";
+import { getProductsSectionEnabled } from "@/data/adminStore";
 
 interface RealVehicleVideoShowcaseProps {
   onOpenTracker?: () => void;
@@ -101,15 +102,22 @@ export default function RealVehicleVideoShowcase({
   const [currentTime, setCurrentTime] = useState<string>("");
   const [videoError, setVideoError] = useState<boolean>(false);
   const [bayProducts, setBayProducts] = useState<DetailingProduct[]>(PREMIUM_PRODUCTS);
+  const [isProductsSectionEnabled, setIsProductsSectionEnabled] = useState<boolean>(true);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     setBayProducts(getStoredProducts());
-    const handleUpdate = () => setBayProducts(getStoredProducts());
+    setIsProductsSectionEnabled(getProductsSectionEnabled());
+    const handleUpdate = () => {
+      setBayProducts(getStoredProducts());
+      setIsProductsSectionEnabled(getProductsSectionEnabled());
+    };
     window.addEventListener(PRODUCTS_UPDATED_EVENT, handleUpdate);
+    window.addEventListener("exclusive_products_visibility_changed", handleUpdate);
     window.addEventListener("storage", handleUpdate);
     return () => {
       window.removeEventListener(PRODUCTS_UPDATED_EVENT, handleUpdate);
+      window.removeEventListener("exclusive_products_visibility_changed", handleUpdate);
       window.removeEventListener("storage", handleUpdate);
     };
   }, []);
@@ -505,63 +513,65 @@ export default function RealVehicleVideoShowcase({
         </button>
       </div>
 
-      {/* 4. PREMIUM PRODUCTS USED IN BAY (Click any product to open detailed modal) */}
-      <div className="relative z-10 rounded-2xl bg-slate-950/70 border border-white/10 p-3 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <FlaskConical className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-            <span className="text-[11px] font-black uppercase tracking-wider text-white truncate">
-              Productos Premium Aplicados en tu Lavado
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={handleScrollToProducts}
-            className="text-[11px] font-bold text-cyan-400 hover:text-cyan-300 flex items-center gap-0.5 shrink-0 cursor-pointer"
-          >
-            <span>Ver todos ({bayProducts.length})</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          {featuredBayProducts.map((prod) => (
+      {/* 4. PREMIUM PRODUCTS USED IN BAY (Hidden when Products Section is disabled by Financial Admin) */}
+      {isProductsSectionEnabled && (
+        <div className="relative z-10 rounded-2xl bg-slate-950/70 border border-white/10 p-3 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <FlaskConical className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <span className="text-[11px] font-black uppercase tracking-wider text-white truncate">
+                Productos Premium Aplicados en tu Lavado
+              </span>
+            </div>
             <button
-              key={prod.id}
               type="button"
-              onClick={() => onSelectProduct && onSelectProduct(prod)}
-              className="group/prod flex items-center gap-2.5 p-2 rounded-xl bg-white/[0.03] hover:bg-cyan-500/10 border border-white/10 hover:border-cyan-400/40 transition-all text-left min-w-0 cursor-pointer"
+              onClick={handleScrollToProducts}
+              className="text-[11px] font-bold text-cyan-400 hover:text-cyan-300 flex items-center gap-0.5 shrink-0 cursor-pointer"
             >
-              <div className="relative w-11 h-11 rounded-lg overflow-hidden bg-slate-900 border border-white/10 shrink-0">
-                <Image
-                  src={prod.image}
-                  alt={prod.shortName}
-                  fill
-                  unoptimized={prod.image.startsWith("data:") || prod.image.startsWith("http")}
-                  className="object-cover group-hover/prod:scale-110 transition-transform duration-300"
-                  sizes="48px"
-                />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-bold text-white group-hover/prod:text-cyan-300 truncate leading-tight">
-                  {prod.shortName}
-                </p>
-                <p className="text-[10px] text-slate-400 truncate">
-                  {prod.categoryLabel}
-                </p>
-                <div className="flex items-center justify-between gap-1 mt-0.5">
-                  <span className="text-[11px] font-black text-cyan-400">
-                    {formatCurrency(prod.price)}
-                  </span>
-                  <span className="text-[9px] font-semibold text-slate-400 group-hover/prod:text-white flex items-center gap-0.5">
-                    <Eye className="w-2.5 h-2.5" /> Ver
-                  </span>
-                </div>
-              </div>
+              <span>Ver todos ({bayProducts.length})</span>
+              <ChevronRight className="w-3.5 h-3.5" />
             </button>
-          ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {featuredBayProducts.map((prod) => (
+              <button
+                key={prod.id}
+                type="button"
+                onClick={() => onSelectProduct && onSelectProduct(prod)}
+                className="group/prod flex items-center gap-2.5 p-2 rounded-xl bg-white/[0.03] hover:bg-cyan-500/10 border border-white/10 hover:border-cyan-400/40 transition-all text-left min-w-0 cursor-pointer"
+              >
+                <div className="relative w-11 h-11 rounded-lg overflow-hidden bg-slate-900 border border-white/10 shrink-0">
+                  <Image
+                    src={prod.image}
+                    alt={prod.shortName}
+                    fill
+                    unoptimized={prod.image.startsWith("data:") || prod.image.startsWith("http")}
+                    className="object-cover group-hover/prod:scale-110 transition-transform duration-300"
+                    sizes="48px"
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] font-bold text-white group-hover/prod:text-cyan-300 truncate leading-tight">
+                    {prod.shortName}
+                  </p>
+                  <p className="text-[10px] text-slate-400 truncate">
+                    {prod.categoryLabel}
+                  </p>
+                  <div className="flex items-center justify-between gap-1 mt-0.5">
+                    <span className="text-[11px] font-black text-cyan-400">
+                      {formatCurrency(prod.price)}
+                    </span>
+                    <span className="text-[9px] font-semibold text-slate-400 group-hover/prod:text-white flex items-center gap-0.5">
+                      <Eye className="w-2.5 h-2.5" /> Ver
+                    </span>
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* 5. CUSTOMER LIVE TRACKING CALLOUT */}
       <div className="relative z-10 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3 p-3.5 bg-gradient-to-r from-cyan-950/45 via-slate-900/70 to-blue-950/35 border border-cyan-500/25 rounded-2xl overflow-hidden">
