@@ -20,7 +20,6 @@ import { DetailingProduct } from "@/data/productsData";
 import { ServiceItem, SERVICES_LIST, BUSINESS_CONFIG } from "@/data/servicesData";
 import { Calendar, ShieldCheck, Sparkles, Clock, ArrowRight, MessageCircle, Star } from "lucide-react";
 import ExclusiveSplashPreloader from "@/components/ExclusiveSplashPreloader";
-import GrandOpeningModal from "@/components/GrandOpeningModal";
 
 export default function HomePage() {
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleType>("carro");
@@ -229,9 +228,6 @@ export default function HomePage() {
         onClose={() => setSelectedProduct(null)}
         onScrollToBooking={scrollToBooking}
       />
-
-      {/* GRAND OPENING WELCOME MODAL (1x per session) */}
-      <GrandOpeningModal onScrollToBooking={scrollToBooking} />
 
       {/* Floating WhatsApp Action Button */}
       <a
