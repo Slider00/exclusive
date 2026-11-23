@@ -29,6 +29,7 @@ import {
   formatTo12HourSlot,
   getSlotCapacity,
   setSlotCapacity,
+  getColombiaNow,
 } from "@/data/adminStore";
 import { formatCurrency, TIME_SLOTS, VehicleType } from "@/data/servicesData";
 import {
@@ -146,35 +147,34 @@ export default function AdminDashboardPage() {
   const [scheduleNotice, setScheduleNotice] = useState<string>("");
 
   // Date filter state: "todos" | "hoy" | "ayer" | "semana" | "mes" | "custom"
-  const [dateFilterPreset, setDateFilterPreset] = useState<"todos" | "hoy" | "ayer" | "semana" | "mes" | "custom">("todos");
+  const [dateFilterPreset, setDateFilterPreset] = useState<"todos" | "hoy" | "ayer" | "semana" | "mes" | "custom">("hoy");
   const [selectedCustomDate, setSelectedCustomDate] = useState<string>("");
+  const [selectedEndDate, setSelectedEndDate] = useState<string>("");
 
-  // Agenda / Capacity management date (hydrated in useEffect)
-  const [todayIso, setTodayIso] = useState<string>("2026-10-20");
-  const [agendaDate, setAgendaDate] = useState<string>("2026-10-20");
+  // Agenda / Capacity management date (hydrated in useEffect to avoid Next.js 16 prerender Date error)
+  const [todayIso, setTodayIso] = useState<string>("");
+  const [agendaDate, setAgendaDate] = useState<string>("");
   const [agendaUpcomingDays, setAgendaUpcomingDays] = useState<
     Array<{ isoStr: string; dayLabel: string; dateNum: number | string; monthName: string }>
   >([]);
 
-  // Check auth session on mount & initialize dates
+  // Check auth session on mount & initialize dates in Colombia timezone (UTC-5)
   useEffect(() => {
-    let today = "";
-    try {
-      today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
-    } catch {
-      today = new Date().toISOString().slice(0, 10);
-    }
+    const today = getColombiaNow().isoDate;
     setTodayIso(today);
     setAgendaDate(today);
 
-    // Compute upcoming 14 days for agenda
+    // Compute upcoming 14 days for agenda anchored to Colombia date
     const dayNames = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
     const monthNames = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+    const [yT, mT, dT] = today.split("-").map(Number);
     const days = Array.from({ length: 14 }).map((_, index) => {
-      const d = new Date();
-      d.setDate(d.getDate() + index);
+      const d = new Date(yT, mT - 1, dT + index);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const dayNum = String(d.getDate()).padStart(2, "0");
       return {
-        isoStr: d.toISOString().slice(0, 10),
+        isoStr: `${y}-${m}-${dayNum}`,
         dayLabel: index === 0 ? "Hoy" : index === 1 ? "Mañana" : dayNames[d.getDay()],
         dateNum: d.getDate(),
         monthName: monthNames[d.getMonth()],
@@ -830,68 +830,131 @@ export default function AdminDashboardPage() {
     );
   };
 
-  // Helper to test if an ISO date or day matches the active date filter
-  const matchesDateFilter = (isoDateOrCreatedAt?: string, dayLabel?: string, appointmentDate?: string) => {
+  // Convert any ISO timestamp or date string to YYYY-MM-DD in Colombia time (UTC-5)
+  const timestampToColombiaIso = (raw?: string): string => {
+    if (!raw) return "";
+    const trimmed = raw.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+    const ms = new Date(trimmed).getTime();
+    if (!isNaN(ms)) {
+      const colDate = new Date(ms - 5 * 3600 * 1000);
+      const y = colDate.getUTCFullYear();
+      const m = String(colDate.getUTCMonth() + 1).padStart(2, "0");
+      const d = String(colDate.getUTCDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+    return trimmed.slice(0, 10);
+  };
+
+  // Resolve the accurate YYYY-MM-DD Colombia date of a booking
+  const resolveBookingColombiaIso = (b: AdminBooking): string => {
+    const createdColIso = timestampToColombiaIso(b.createdAt);
+
+    // For walk-in bookings, the real date is always the Colombia date when it was created
+    // (fixes older walk-in records where day was saved as "Hoy" or appointmentDate used UTC after 7 PM)
+    if (b.isWalkIn && createdColIso) {
+      return createdColIso;
+    }
+
+    if (b.appointmentDate && /^\d{4}-\d{2}-\d{2}$/.test(b.appointmentDate.trim())) {
+      return b.appointmentDate.trim();
+    }
+
+    if (b.day) {
+      const monthNames = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+      const matchDay = b.day.toLowerCase().match(/(\d{1,2})\s+de\s+([a-záéíóú]{3})/);
+      if (matchDay) {
+        const dayNum = parseInt(matchDay[1], 10);
+        const mIdx = monthNames.indexOf(matchDay[2].slice(0, 3));
+        if (mIdx !== -1) {
+          const refYear = (createdColIso || todayIso || "2026").slice(0, 4);
+          return `${refYear}-${String(mIdx + 1).padStart(2, "0")}-${String(dayNum).padStart(2, "0")}`;
+        }
+      }
+    }
+
+    return createdColIso || "";
+  };
+
+  // Resolve the accurate YYYY-MM-DD Colombia date of an expense
+  const resolveExpenseColombiaIso = (e: ExpenseItem): string => {
+    if (e.createdAt) {
+      const colIso = timestampToColombiaIso(e.createdAt);
+      if (colIso) return colIso;
+    }
+    if (e.date && /^\d{4}-\d{2}-\d{2}$/.test(e.date.trim())) {
+      return e.date.trim();
+    }
+    return timestampToColombiaIso(e.date);
+  };
+
+  // Test if an item's resolved Colombia YYYY-MM-DD date matches the active date filter
+  const matchesDateByIso = (itemDate: string): boolean => {
     if (dateFilterPreset === "todos") return true;
-
-    let itemDate = appointmentDate || "";
-    if (!itemDate && isoDateOrCreatedAt) {
-      itemDate = isoDateOrCreatedAt.slice(0, 10);
-    }
-    if (!itemDate && dayLabel?.toLowerCase().includes("hoy")) {
-      itemDate = todayIso;
-    }
-
-    if (dateFilterPreset === "custom") {
-      if (!selectedCustomDate) return true;
-      return itemDate === selectedCustomDate;
-    }
+    if (!todayIso || !itemDate) return false;
 
     if (dateFilterPreset === "hoy") {
-      return itemDate === todayIso || dayLabel?.toLowerCase().includes("hoy");
+      return itemDate === todayIso;
     }
 
     if (dateFilterPreset === "ayer") {
-      if (!itemDate) return true;
       const [y, m, d] = todayIso.split("-").map(Number);
       const yesterdayObj = new Date(Date.UTC(y, m - 1, d - 1));
       const yesterdayIso = yesterdayObj.toISOString().slice(0, 10);
-      return itemDate === yesterdayIso || dayLabel?.toLowerCase().includes("ayer");
+      return itemDate === yesterdayIso;
     }
 
     if (dateFilterPreset === "semana") {
-      if (!itemDate) return true;
       const [y, m, d] = todayIso.split("-").map(Number);
-      const todayTime = Date.UTC(y, m - 1, d);
-      const itemParts = itemDate.split("-").map(Number);
-      const itemTime = Date.UTC(itemParts[0], (itemParts[1] || 1) - 1, itemParts[2] || 1);
-      const sevenDaysAgo = todayTime - 7 * 24 * 60 * 60 * 1000;
-      const nextSevenDays = todayTime + 7 * 24 * 60 * 60 * 1000;
-      return itemTime >= sevenDaysAgo && itemTime <= nextSevenDays;
+      const todayUtc = new Date(Date.UTC(y, m - 1, d));
+      const dayOfWeek = todayUtc.getUTCDay(); // 0 = Sun, 1 = Mon ... 6 = Sat
+      const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+      const mondayUtc = new Date(Date.UTC(y, m - 1, d + diffToMonday));
+      const sundayUtc = new Date(Date.UTC(y, m - 1, d + diffToMonday + 6));
+      const mondayIso = mondayUtc.toISOString().slice(0, 10);
+      const sundayIso = sundayUtc.toISOString().slice(0, 10);
+      return itemDate >= mondayIso && itemDate <= sundayIso;
     }
 
     if (dateFilterPreset === "mes") {
-      if (!itemDate) return true;
       const currentYearMonth = todayIso.slice(0, 7);
       return itemDate.startsWith(currentYearMonth);
+    }
+
+    if (dateFilterPreset === "custom") {
+      if (selectedCustomDate && selectedEndDate) {
+        const start = selectedCustomDate <= selectedEndDate ? selectedCustomDate : selectedEndDate;
+        const end = selectedCustomDate <= selectedEndDate ? selectedEndDate : selectedCustomDate;
+        return itemDate >= start && itemDate <= end;
+      }
+      if (selectedCustomDate) {
+        return itemDate === selectedCustomDate;
+      }
+      if (selectedEndDate) {
+        return itemDate === selectedEndDate;
+      }
+      return true;
     }
 
     return true;
   };
 
-  // Filtered bookings for Kanban and Table view
+  // Filtered bookings for Table and Accounting view
   const filteredBookings = bookings.filter((b) => {
     const matchesPlate = b.licensePlate.toUpperCase().includes(searchPlate.trim().toUpperCase());
     const matchesStage =
       selectedFilterStage === "todos" || b.stage.toString() === selectedFilterStage;
-    const matchesDate = matchesDateFilter(b.createdAt, b.day, b.appointmentDate);
+    const matchesDate = matchesDateByIso(resolveBookingColombiaIso(b));
     return matchesPlate && matchesStage && matchesDate;
   });
+
+  // Active bookings for Bahías (Kanban) view: ONLY stages 1, 2, 3, and 4 (excludes stage 5 finalized/delivered)
+  const activeKanbanBookings = filteredBookings.filter((b) => b.stage < 5);
 
   // Reset pagination to page 1 when filters change
   useEffect(() => {
     setTableCurrentPage(1);
-  }, [searchPlate, selectedFilterStage, dateFilterPreset, selectedCustomDate]);
+  }, [searchPlate, selectedFilterStage, dateFilterPreset, selectedCustomDate, selectedEndDate]);
 
   // Dynamic Pagination calculations for Vehicle List Table
   const totalTablePages = Math.max(1, Math.ceil(filteredBookings.length / itemsPerPage));
@@ -904,7 +967,7 @@ export default function AdminDashboardPage() {
 
   // Filtered Expenses for Caja and Financial metrics
   const filteredExpenses = expenses.filter((e) => {
-    return matchesDateFilter(e.createdAt || e.date, e.date);
+    return matchesDateByIso(resolveExpenseColombiaIso(e));
   });
 
   // Calculations & KPIs (Reactive to Date Filter!)
@@ -1520,27 +1583,29 @@ export default function AdminDashboardPage() {
           <div className="flex items-center gap-2 flex-wrap">
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-300 mr-1">
               <Calendar className="w-4 h-4 text-cyan-400" />
-              <span>Filtrar Historial:</span>
+              <span>Período / Fecha:</span>
             </div>
 
             {/* Quick Filter Presets */}
-            <div className="flex items-center gap-1 bg-black/40 p-1 rounded-xl border border-white/10 text-xs">
+            <div className="flex items-center gap-1 bg-black/40 p-1 rounded-xl border border-white/10 text-xs flex-wrap">
               {(
                 [
-                  { id: "todos", label: "Todo el Historial" },
                   { id: "hoy", label: "Hoy" },
                   { id: "ayer", label: "Ayer" },
                   { id: "semana", label: "Esta Semana" },
                   { id: "mes", label: "Este Mes" },
+                  { id: "todos", label: "Todo el Historial" },
                 ] as const
               ).map((preset) => (
                 <button
                   key={preset.id}
+                  type="button"
                   onClick={() => {
                     setDateFilterPreset(preset.id);
                     setSelectedCustomDate("");
+                    setSelectedEndDate("");
                   }}
-                  className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all ${
+                  className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
                     dateFilterPreset === preset.id
                       ? "bg-cyan-500 text-slate-950 font-black shadow-sm"
                       : "text-slate-400 hover:text-white"
@@ -1551,39 +1616,67 @@ export default function AdminDashboardPage() {
               ))}
             </div>
 
-            {/* Custom Specific Date Picker */}
-            <div className="flex items-center gap-1.5">
-              <div className="relative">
+            {/* Custom Date or Range (Desde / Hasta) Picker */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="flex items-center gap-1 bg-black/40 px-2 py-1 rounded-xl border border-white/10">
+                <span className="text-[10px] font-bold text-slate-400 uppercase">Desde:</span>
                 <input
                   type="date"
                   value={selectedCustomDate}
                   onChange={(e) => {
-                    setSelectedCustomDate(e.target.value);
-                    if (e.target.value) {
+                    const val = e.target.value;
+                    setSelectedCustomDate(val);
+                    if (val || selectedEndDate) {
                       setDateFilterPreset("custom");
                     } else {
-                      setDateFilterPreset("todos");
+                      setDateFilterPreset("hoy");
                     }
                   }}
-                  className={`px-3 py-1 rounded-xl border text-xs focus:outline-none transition-all ${
-                    dateFilterPreset === "custom"
-                      ? "bg-cyan-500/20 border-cyan-400 text-cyan-300 font-bold ring-1 ring-cyan-400"
-                      : "bg-black/40 border-white/10 text-slate-300 hover:border-slate-600"
+                  className={`bg-transparent text-xs focus:outline-none transition-all cursor-pointer ${
+                    dateFilterPreset === "custom" && selectedCustomDate
+                      ? "text-cyan-300 font-bold"
+                      : "text-slate-300"
                   }`}
-                  title="Seleccionar una fecha específica"
+                  title="Fecha inicial (Desde)"
                 />
               </div>
 
-              {dateFilterPreset !== "todos" && (
-                <button
-                  onClick={() => {
-                    setDateFilterPreset("todos");
-                    setSelectedCustomDate("");
+              <div className="flex items-center gap-1 bg-black/40 px-2 py-1 rounded-xl border border-white/10">
+                <span className="text-[10px] font-bold text-slate-400 uppercase">Hasta:</span>
+                <input
+                  type="date"
+                  value={selectedEndDate}
+                  min={selectedCustomDate || undefined}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSelectedEndDate(val);
+                    if (val || selectedCustomDate) {
+                      setDateFilterPreset("custom");
+                    } else {
+                      setDateFilterPreset("hoy");
+                    }
                   }}
-                  className="px-2 py-1 rounded-lg text-[10px] font-bold text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
-                  title="Restablecer filtro de fecha"
+                  className={`bg-transparent text-xs focus:outline-none transition-all cursor-pointer ${
+                    dateFilterPreset === "custom" && selectedEndDate
+                      ? "text-cyan-300 font-bold"
+                      : "text-slate-300"
+                  }`}
+                  title="Fecha final opcional (Hasta)"
+                />
+              </div>
+
+              {dateFilterPreset !== "hoy" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDateFilterPreset("hoy");
+                    setSelectedCustomDate("");
+                    setSelectedEndDate("");
+                  }}
+                  className="px-2.5 py-1 rounded-lg text-[10px] font-bold text-cyan-300 hover:text-white bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 transition-colors cursor-pointer"
+                  title="Volver al filtro de Hoy"
                 >
-                  ✕ Quitar Filtro
+                  ↺ Volver a Hoy
                 </button>
               )}
             </div>
@@ -1592,26 +1685,36 @@ export default function AdminDashboardPage() {
           {/* Active Filter Metrics Indicator */}
           <div className="text-[11px] text-slate-400 flex items-center gap-3 flex-wrap">
             <span>
-              Vehículos encontrados: <strong className="text-cyan-400 font-mono">{filteredBookings.length}</strong>
-              {bookings.length > filteredBookings.length && (
-                <span className="text-amber-300 ml-1.5 font-semibold">
-                  ({bookings.length - filteredBookings.length} turnos en otras fechas o estados)
-                </span>
-              )}
+              Mostrando:{" "}
+              <strong className="text-white font-semibold">
+                {dateFilterPreset === "hoy"
+                  ? `Hoy (${todayIso})`
+                  : dateFilterPreset === "ayer"
+                  ? "Ayer"
+                  : dateFilterPreset === "semana"
+                  ? "Esta Semana"
+                  : dateFilterPreset === "mes"
+                  ? "Este Mes"
+                  : dateFilterPreset === "custom"
+                  ? `${selectedCustomDate || "..."} ${selectedEndDate ? `→ ${selectedEndDate}` : ""}`
+                  : "Todo el Historial"}
+              </strong>{" "}
+              • Vehículos: <strong className="text-cyan-400 font-mono">{filteredBookings.length}</strong>
             </span>
 
-            {bookings.length > filteredBookings.length && (
+            {dateFilterPreset !== "todos" && bookings.length > filteredBookings.length && (
               <button
                 type="button"
                 onClick={() => {
                   setDateFilterPreset("todos");
                   setSelectedCustomDate("");
+                  setSelectedEndDate("");
                   setSelectedFilterStage("todos");
                   setSearchPlate("");
                 }}
-                className="px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 border border-amber-500/40 transition-all cursor-pointer"
+                className="px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase bg-white/5 text-slate-300 hover:bg-white/10 border border-white/15 transition-all cursor-pointer"
               >
-                Mostrar todos los {bookings.length} turnos
+                Ver todo el historial ({bookings.length})
               </button>
             )}
 
@@ -1619,7 +1722,7 @@ export default function AdminDashboardPage() {
               <>
                 <span>•</span>
                 <span>
-                  Gastos encontrados: <strong className="text-rose-400 font-mono">{filteredExpenses.length}</strong>
+                  Gastos del período: <strong className="text-rose-400 font-mono">{filteredExpenses.length}</strong>
                 </span>
               </>
             )}
@@ -1638,7 +1741,7 @@ export default function AdminDashboardPage() {
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
-              <span>Bahías (Kanban)</span>
+              <span>Bahías en Proceso ({activeKanbanBookings.length})</span>
             </button>
 
             <button
@@ -1707,7 +1810,7 @@ export default function AdminDashboardPage() {
           </div>
         </section>
 
-        {/* 3. TAB CONTENT: KANBAN BOARD */}
+        {/* 3. TAB CONTENT: KANBAN BOARD (Only active stages 1-4; finalized Stage 5 vehicles automatically leave the bays) */}
         {activeTab === "kanban" && (
           <div className="space-y-3.5">
             {/* Mobile Stage Selector Pills */}
@@ -1720,10 +1823,10 @@ export default function AdminDashboardPage() {
                     : "bg-white/5 text-slate-400 hover:text-white"
                 }`}
               >
-                Todas las Bahías ({filteredBookings.length})
+                Bahías Activas ({activeKanbanBookings.length})
               </button>
-              {([1, 2, 3, 4, 5] as BookingStage[]).map((st) => {
-                const count = filteredBookings.filter((b) => b.stage === st).length;
+              {([1, 2, 3, 4] as BookingStage[]).map((st) => {
+                const count = activeKanbanBookings.filter((b) => b.stage === st).length;
                 const cfg = STAGE_CONFIG[st];
                 return (
                   <button
@@ -1750,11 +1853,11 @@ export default function AdminDashboardPage() {
               })}
             </div>
 
-            {/* Kanban Columns */}
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-3.5 items-start">
-              {([1, 2, 3, 4, 5] as BookingStage[]).map((colStage) => {
+            {/* Kanban Columns (4 Active Stages: 1, 2, 3, 4) */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3.5 items-start">
+              {([1, 2, 3, 4] as BookingStage[]).map((colStage) => {
                 const stageConfig = STAGE_CONFIG[colStage];
-                const colBookings = filteredBookings.filter((b) => b.stage === colStage);
+                const colBookings = activeKanbanBookings.filter((b) => b.stage === colStage);
                 const isHiddenOnMobile =
                   mobileKanbanStage !== "todos" && mobileKanbanStage !== colStage;
 
@@ -1879,7 +1982,7 @@ export default function AdminDashboardPage() {
                             </a>
                           )}
 
-                          {/* Action buttons (Advance stage, move, receipt, delete) */}
+                          {/* Action buttons (Advance stage / Deliver, receipt, delete) */}
                           <div className="flex items-center justify-between pt-1 border-t border-white/5">
                             <div className="flex items-center gap-1">
                               <button
@@ -1900,19 +2003,23 @@ export default function AdminDashboardPage() {
                               </button>
                             </div>
 
-                            {colStage < 5 ? (
+                            {colStage === 4 ? (
                               <button
                                 onClick={() => handleAdvanceStage(b.id, b.stage)}
-                                className="px-2 py-1 rounded-lg text-[10px] font-bold bg-white/5 hover:bg-cyan-500/20 text-cyan-300 border border-white/10 hover:border-cyan-400/40 transition-all flex items-center gap-1"
+                                className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 border border-emerald-500/40 transition-all flex items-center gap-1 cursor-pointer"
+                                title="Marcar como entregado y retirar de la bahía activa"
+                              >
+                                <Check className="w-3 h-3" />
+                                <span>Entregar y Finalizar</span>
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => handleAdvanceStage(b.id, b.stage)}
+                                className="px-2 py-1 rounded-lg text-[10px] font-bold bg-white/5 hover:bg-cyan-500/20 text-cyan-300 border border-white/10 hover:border-cyan-400/40 transition-all flex items-center gap-1 cursor-pointer"
                               >
                                 <span>Avanzar</span>
                                 <ChevronRight className="w-3 h-3" />
                               </button>
-                            ) : (
-                              <span className="text-[10px] text-emerald-400 flex items-center gap-1 font-bold">
-                                <CheckCircle className="w-3 h-3" />
-                                <span>Finalizado</span>
-                              </span>
                             )}
                           </div>
                         </div>

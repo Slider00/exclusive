@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { ExpenseItem, saveExpense } from "@/data/adminStore";
+import { ExpenseItem, saveExpense, getColombiaNow } from "@/data/adminStore";
 import { formatCurrency } from "@/data/servicesData";
 import { X, Receipt, DollarSign, AlertCircle, ShoppingBag } from "lucide-react";
 
@@ -25,7 +25,7 @@ export default function AddExpenseModal({
 
   React.useEffect(() => {
     if (isOpen) {
-      setExpenseDate(new Date().toISOString().slice(0, 10));
+      setExpenseDate(getColombiaNow().isoDate);
     }
   }, [isOpen]);
 
@@ -50,7 +50,7 @@ export default function AddExpenseModal({
       description: description.trim(),
       category,
       amount: numAmount,
-      date: expenseDate || new Date().toISOString().slice(0, 10),
+      date: expenseDate || getColombiaNow().isoDate,
       notes: notes.trim() || undefined,
     });
 

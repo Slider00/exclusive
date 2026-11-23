@@ -10,6 +10,7 @@ import {
   getPromoEnabled,
   hasPlateUsedPromo,
   normalizePlate,
+  getColombiaNow,
 } from "@/data/adminStore";
 import {
   X,
@@ -49,7 +50,7 @@ export default function ExpressWalkInModal({
 }: ExpressWalkInModalProps) {
   const currentEmployees = employees && employees.length > 0 ? employees : getStoredEmployees();
   const [entryMode, setEntryMode] = useState<"walkin" | "scheduled">("walkin");
-  const [customDate, setCustomDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [customDate, setCustomDate] = useState(() => getColombiaNow().isoDate);
   const [customTime, setCustomTime] = useState("10:00 AM");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [licensePlate, setLicensePlate] = useState("");
@@ -111,7 +112,8 @@ export default function ExpressWalkInModal({
     const finalPrice = Math.max(0, basePrice - finalDiscount);
 
     const isWalkIn = entryMode === "walkin";
-    const appointmentDate = isWalkIn ? new Date().toISOString().slice(0, 10) : customDate;
+    const colIso = getColombiaNow().isoDate;
+    const appointmentDate = isWalkIn ? colIso : customDate;
     const timeValue = isWalkIn
       ? new Date().toLocaleTimeString("es-CO", {
           hour: "2-digit",
@@ -119,7 +121,7 @@ export default function ExpressWalkInModal({
           hour12: true,
         })
       : customTime;
-    const dayLabel = isWalkIn ? "Hoy" : customDate;
+    const dayLabel = isWalkIn ? colIso : customDate;
 
     setIsSubmitting(true);
 
