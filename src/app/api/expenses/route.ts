@@ -24,10 +24,12 @@ export async function GET() {
       id: e._id.toString(),
       description: e.description,
       category: e.category,
+      paymentSource: e.paymentSource === "transferencia" ? "transferencia" : "efectivo",
       amount: e.amount,
       date: e.date,
       time: e.time,
       notes: e.notes || "",
+      createdAt: e.createdAt ? new Date(e.createdAt).toISOString() : undefined,
     }));
 
     return NextResponse.json({
@@ -59,6 +61,7 @@ export async function POST(req: NextRequest) {
     const newExpense: any = await Expense.create({
       description: data.description,
       category: data.category || "otro",
+      paymentSource: data.paymentSource === "transferencia" ? "transferencia" : "efectivo",
       amount: Number(data.amount) || 0,
       date: data.date || "Hoy",
       time: data.time || "10:00 AM",
@@ -71,10 +74,12 @@ export async function POST(req: NextRequest) {
         id: newExpense._id.toString(),
         description: newExpense.description,
         category: newExpense.category,
+        paymentSource: newExpense.paymentSource || "efectivo",
         amount: newExpense.amount,
         date: newExpense.date,
         time: newExpense.time,
         notes: newExpense.notes,
+        createdAt: newExpense.createdAt ? new Date(newExpense.createdAt).toISOString() : undefined,
       },
     });
   } catch (error: any) {

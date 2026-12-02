@@ -135,6 +135,7 @@ export interface ExpenseItem {
   id: string;
   description: string;
   category: "insumos" | "servicios" | "nomina" | "mantenimiento" | "otro";
+  paymentSource?: "efectivo" | "transferencia";
   amount: number;
   date: string; // e.g. "2026-10-20" or "Hoy"
   time: string;
@@ -943,13 +944,15 @@ export function getStoredExpenses(): ExpenseItem[] {
 // Helper: Add Expense
 export function saveExpense(expense: Omit<ExpenseItem, "id" | "time"> & { date?: string; time?: string }): ExpenseItem {
   const now = new Date();
+  const colNow = getColombiaNow();
+  const h12 = colNow.hours % 12 === 0 ? 12 : colNow.hours % 12;
   const pad = (n: number) => n.toString().padStart(2, "0");
-  const time = expense.time || `${pad(now.getHours())}:${pad(now.getMinutes())} ${now.getHours() >= 12 ? "PM" : "AM"}`;
-  const todayIso = now.toISOString().slice(0, 10);
-  const expenseDate = expense.date || todayIso;
+  const time = expense.time || `${pad(h12)}:${pad(colNow.minutes)} ${colNow.hours >= 12 ? "PM" : "AM"}`;
+  const expenseDate = expense.date || colNow.isoDate;
 
   const newExpense: ExpenseItem = {
     ...expense,
+    paymentSource: expense.paymentSource === "transferencia" ? "transferencia" : "efectivo",
     id: `exp-${Date.now()}`,
     date: expenseDate,
     time,

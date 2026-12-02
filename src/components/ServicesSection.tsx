@@ -20,8 +20,8 @@ export default function ServicesSection({ currentVehicle, onSelectService }: Ser
   };
 
   const filteredServices = SERVICES_LIST.filter((s) => {
-    if (s.category === "todos") return true;
-    return s.category === selectedVehicleType;
+    const matchesCategory = s.category === "todos" || s.category === selectedVehicleType;
+    return matchesCategory && s.prices[selectedVehicleType] > 0;
   });
 
   return (
@@ -89,7 +89,7 @@ export default function ServicesSection({ currentVehicle, onSelectService }: Ser
               {service.isPremium && (
                 <div className="absolute -top-3.5 right-6 px-3 py-1 rounded-full bg-gradient-to-r from-amber-400 to-amber-600 text-black text-[11px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1">
                   <Sparkles className="w-3 h-3 fill-black" />
-                  <span>Gama Premium</span>
+                  <span>{service.isAdditional ? "Servicio Adicional" : "Gama Premium"}</span>
                 </div>
               )}
 

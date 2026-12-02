@@ -991,6 +991,20 @@ export default function AdminDashboardPage() {
     tarjeta: filteredBookings.filter((b) => b.paymentMethod !== "efectivo" && b.isPaid).reduce((s, b) => s + b.price, 0),
   };
 
+  // Expenses breakdown by funding source (Efectivo vs Transferencia)
+  const expensesBreakdown = {
+    efectivo: filteredExpenses
+      .filter((e) => (e.paymentSource || "efectivo") === "efectivo")
+      .reduce((s, e) => s + e.amount, 0),
+    transferencia: filteredExpenses
+      .filter((e) => e.paymentSource === "transferencia")
+      .reduce((s, e) => s + e.amount, 0),
+  };
+
+  // Net available balance separated by Cash (Caja) and Transfer (Transferencia)
+  const netEfectivo = paymentBreakdown.efectivo - expensesBreakdown.efectivo;
+  const netTransferencia = paymentBreakdown.tarjeta - expensesBreakdown.transferencia;
+
   // --- 1. SECURE USER & PASSWORD LOGIN GATEWAY ---
   if (!isAuthenticated) {
     return (
@@ -1509,8 +1523,15 @@ export default function AdminDashboardPage() {
                     {formatCurrency(netProfit)}
                   </span>
                 </div>
-                <div className="mt-2 text-[10px] sm:text-[11px] text-slate-300 truncate">
-                  <span>Disponible en caja</span>
+                <div className="mt-2 pt-2 border-t border-white/10 space-y-0.5 text-[10px] sm:text-[11px]">
+                  <div className="flex items-center justify-between gap-1 text-emerald-300">
+                    <span className="truncate">💵 En Caja (Efectivo):</span>
+                    <strong className="font-mono font-bold shrink-0">{formatCurrency(netEfectivo)}</strong>
+                  </div>
+                  <div className="flex items-center justify-between gap-1 text-cyan-200">
+                    <span className="truncate">🏦 Transferencia:</span>
+                    <strong className="font-mono font-bold shrink-0">{formatCurrency(netTransferencia)}</strong>
+                  </div>
                 </div>
               </div>
             </>
@@ -1960,7 +1981,7 @@ export default function AdminDashboardPage() {
                               >
                                 <option value="pendiente" className="bg-slate-900 text-amber-300">⏳ Pendiente</option>
                                 <option value="efectivo" className="bg-slate-900 text-emerald-300">💵 Efectivo</option>
-                                <option value="tarjeta" className="bg-slate-900 text-cyan-300">💳 Tarjeta</option>
+                                <option value="tarjeta" className="bg-slate-900 text-cyan-300">🏦 Transferencia</option>
                               </select>
                             ) : (
                               <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-white/5 text-slate-400">
@@ -2196,7 +2217,7 @@ export default function AdminDashboardPage() {
                         >
                           <option value="pendiente" className="bg-slate-900 text-amber-300">⏳ Pendiente</option>
                           <option value="efectivo" className="bg-slate-900 text-emerald-300">💵 Efectivo</option>
-                          <option value="tarjeta" className="bg-slate-900 text-cyan-300">💳 Tarjeta</option>
+                          <option value="tarjeta" className="bg-slate-900 text-cyan-300">🏦 Transferencia</option>
                         </select>
                       ) : (
                         <span className="px-2 py-1 rounded-lg text-[10px] font-bold bg-white/5 text-slate-400">
@@ -2358,7 +2379,7 @@ export default function AdminDashboardPage() {
                                 >
                                   <option value="pendiente" className="bg-slate-900 text-amber-300">⏳ Pendiente</option>
                                   <option value="efectivo" className="bg-slate-900 text-emerald-300">💵 Efectivo</option>
-                                  <option value="tarjeta" className="bg-slate-900 text-cyan-300">💳 Tarjeta / Dataf.</option>
+                                  <option value="tarjeta" className="bg-slate-900 text-cyan-300">🏦 Transferencia</option>
                                 </select>
                               </div>
                             </>
@@ -2470,6 +2491,45 @@ export default function AdminDashboardPage() {
         {/* 5. TAB CONTENT: CASH & ACCOUNTING */}
         {activeTab === "caja" && (
           <div className="space-y-6">
+            {/* Net Balance Breakdown Banner: Caja vs Transferencia */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="p-4 rounded-2xl bg-emerald-950/25 border border-emerald-500/30 flex flex-col justify-between">
+                <span className="text-[11px] uppercase font-bold text-emerald-300">
+                  💵 Disponible en Caja (Efectivo)
+                </span>
+                <span className="text-2xl font-black text-white mt-1.5">
+                  {formatCurrency(netEfectivo)}
+                </span>
+                <span className="text-[11px] text-slate-400 mt-1">
+                  Ingresos {formatCurrency(paymentBreakdown.efectivo)} − Salidas {formatCurrency(expensesBreakdown.efectivo)}
+                </span>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-cyan-950/25 border border-cyan-500/30 flex flex-col justify-between">
+                <span className="text-[11px] uppercase font-bold text-cyan-300">
+                  🏦 Disponible en Transferencia
+                </span>
+                <span className="text-2xl font-black text-white mt-1.5">
+                  {formatCurrency(netTransferencia)}
+                </span>
+                <span className="text-[11px] text-slate-400 mt-1">
+                  Ingresos {formatCurrency(paymentBreakdown.tarjeta)} − Salidas {formatCurrency(expensesBreakdown.transferencia)}
+                </span>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-gradient-to-br from-cyan-950/40 to-blue-950/40 border border-cyan-400/40 flex flex-col justify-between">
+                <span className="text-[11px] uppercase font-bold text-white">
+                  📊 Balance Neto Total
+                </span>
+                <span className="text-2xl font-black text-cyan-400 mt-1.5">
+                  {formatCurrency(netProfit)}
+                </span>
+                <span className="text-[11px] text-slate-300 mt-1">
+                  Caja + Transferencia del período
+                </span>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               
               {/* Cash Summary by Payment Method */}
@@ -2481,14 +2541,14 @@ export default function AdminDashboardPage() {
 
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between p-3 rounded-xl bg-white/[0.02] border border-white/5">
-                    <span className="text-xs font-semibold text-slate-300">Efectivo en Caja</span>
+                    <span className="text-xs font-semibold text-slate-300">💵 Efectivo en Caja</span>
                     <span className="text-sm font-black text-white">
                       {formatCurrency(paymentBreakdown.efectivo)}
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between p-3 rounded-xl bg-white/[0.02] border border-white/5">
-                    <span className="text-xs font-semibold text-slate-300">Datafono / Tarjeta</span>
+                    <span className="text-xs font-semibold text-slate-300">🏦 Transferencia / Tarjeta</span>
                     <span className="text-sm font-black text-white">
                       {formatCurrency(paymentBreakdown.tarjeta)}
                     </span>
@@ -2526,29 +2586,43 @@ export default function AdminDashboardPage() {
                   </h3>
                   <button
                     onClick={() => setIsExpenseOpen(true)}
-                    className="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500/20 text-rose-300 hover:bg-rose-500 hover:text-black transition-colors"
+                    className="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500/20 text-rose-300 hover:bg-rose-500 hover:text-black transition-colors cursor-pointer"
                   >
                     + Registrar Gasto
                   </button>
                 </div>
 
                 <div className="space-y-2 max-h-56 overflow-y-auto">
-                  {filteredExpenses.map((e) => (
-                    <div
-                      key={e.id}
-                      className="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.02] border border-white/5 text-xs hover:border-white/10 transition-colors"
-                    >
-                      <div>
-                        <p className="font-bold text-white">{e.description}</p>
-                        <p className="text-[10px] text-slate-400 capitalize">
-                          {e.category} • {e.date} • {e.time}
-                        </p>
+                  {filteredExpenses.map((e) => {
+                    const isTransfer = e.paymentSource === "transferencia";
+                    return (
+                      <div
+                        key={e.id}
+                        className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white/[0.02] border border-white/5 text-xs hover:border-white/10 transition-colors"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="font-bold text-white truncate">{e.description}</p>
+                            <span
+                              className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded border ${
+                                isTransfer
+                                  ? "bg-cyan-500/15 text-cyan-300 border-cyan-500/30"
+                                  : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                              }`}
+                            >
+                              {isTransfer ? "🏦 Transferencia" : "💵 Efectivo"}
+                            </span>
+                          </div>
+                          <p className="text-[10px] text-slate-400 capitalize mt-0.5">
+                            {e.category} • {e.date} • {e.time}
+                          </p>
+                        </div>
+                        <span className="font-black text-rose-400 shrink-0">
+                          -{formatCurrency(e.amount)}
+                        </span>
                       </div>
-                      <span className="font-black text-rose-400">
-                        -{formatCurrency(e.amount)}
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                   {filteredExpenses.length === 0 && (
                     <p className="text-xs text-slate-500 italic text-center py-4">
                       No hay gastos registrados para este período / fecha seleccionada.
@@ -2556,11 +2630,17 @@ export default function AdminDashboardPage() {
                   )}
                 </div>
 
-                <div className="pt-2 border-t border-white/10 flex items-center justify-between">
-                  <span className="text-xs uppercase font-bold text-slate-400">Total Gastos</span>
-                  <span className="text-lg font-black text-rose-400">
-                    -{formatCurrency(totalExpenses)}
-                  </span>
+                <div className="pt-2 border-t border-white/10 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                    <span>Salidas Efectivo: <strong className="text-rose-300 font-mono">-{formatCurrency(expensesBreakdown.efectivo)}</strong></span>
+                    <span>Salidas Transf.: <strong className="text-rose-300 font-mono">-{formatCurrency(expensesBreakdown.transferencia)}</strong></span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs uppercase font-bold text-slate-400">Total Gastos</span>
+                    <span className="text-lg font-black text-rose-400">
+                      -{formatCurrency(totalExpenses)}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -3165,6 +3245,7 @@ export default function AdminDashboardPage() {
         }}
         canViewFinancials={canViewFinancials}
         employees={employeesList}
+        existingBookings={bookings}
       />
 
       {/* MODAL: GESTIÓN DE LAVADORES / PERSONAL */}

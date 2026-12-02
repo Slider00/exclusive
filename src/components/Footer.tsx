@@ -178,16 +178,12 @@ export default function Footer() {
           </h4>
           <ul className="space-y-2.5 text-xs">
             <li className="flex justify-between border-b border-white/10 pb-1.5">
-              <span className="text-slate-300">Lunes a Viernes:</span>
-              <span className="text-white font-medium">8:00 AM – 6:30 PM</span>
-            </li>
-            <li className="flex justify-between border-b border-white/10 pb-1.5">
-              <span className="text-slate-300">Sábados:</span>
-              <span className="text-white font-medium">7:30 AM – 7:00 PM</span>
+              <span className="text-slate-300">Lunes a Sábado:</span>
+              <span className="text-white font-medium">8:00 AM – 6:00 PM</span>
             </li>
             <li className="flex justify-between">
-              <span className="text-slate-300">Domingos & Festivos:</span>
-              <span className="text-white font-medium">8:30 AM – 4:00 PM</span>
+              <span className="text-slate-300">Domingo:</span>
+              <span className="text-white font-medium">8:00 AM – 5:00 PM</span>
             </li>
           </ul>
         </div>

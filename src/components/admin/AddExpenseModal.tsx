@@ -19,6 +19,7 @@ export default function AddExpenseModal({
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState<string>("");
   const [category, setCategory] = useState<ExpenseItem["category"]>("insumos");
+  const [paymentSource, setPaymentSource] = useState<"efectivo" | "transferencia">("efectivo");
   const [expenseDate, setExpenseDate] = useState<string>("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
@@ -49,6 +50,7 @@ export default function AddExpenseModal({
     const created = saveExpense({
       description: description.trim(),
       category,
+      paymentSource,
       amount: numAmount,
       date: expenseDate || getColombiaNow().isoDate,
       notes: notes.trim() || undefined,
@@ -60,6 +62,7 @@ export default function AddExpenseModal({
     // Reset
     setDescription("");
     setAmount("");
+    setPaymentSource("efectivo");
     setNotes("");
   };
 
@@ -142,6 +145,39 @@ export default function AddExpenseModal({
                 <option value="servicios">Servicios Públicos</option>
                 <option value="otro">Otro Gasto</option>
               </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs uppercase font-bold text-slate-300 block mb-1.5">
+              ¿De dónde sale el dinero? *
+            </label>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPaymentSource("efectivo")}
+                className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                  paymentSource === "efectivo"
+                    ? "bg-emerald-500/20 border-emerald-400 text-emerald-300 shadow-sm ring-1 ring-emerald-400/50"
+                    : "bg-black/40 border-white/15 text-slate-400 hover:text-white hover:border-white/25"
+                }`}
+              >
+                <span>💵</span>
+                <span>Efectivo (Caja)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPaymentSource("transferencia")}
+                className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                  paymentSource === "transferencia"
+                    ? "bg-cyan-500/20 border-cyan-400 text-cyan-300 shadow-sm ring-1 ring-cyan-400/50"
+                    : "bg-black/40 border-white/15 text-slate-400 hover:text-white hover:border-white/25"
+                }`}
+              >
+                <span>🏦</span>
+                <span>Transferencia</span>
+              </button>
             </div>
           </div>
 

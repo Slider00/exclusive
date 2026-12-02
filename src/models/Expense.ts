@@ -3,6 +3,7 @@ import mongoose, { Schema, Document, Model } from "mongoose";
 export interface IExpense {
   description: string;
   category: "insumos" | "servicios" | "nomina" | "mantenimiento" | "otro";
+  paymentSource?: "efectivo" | "transferencia";
   amount: number;
   date: string;
   time: string;
@@ -23,6 +24,11 @@ const ExpenseSchema = new Schema<IExpense>(
       enum: ["insumos", "servicios", "nomina", "mantenimiento", "otro"],
       default: "otro",
       required: true,
+    },
+    paymentSource: {
+      type: String,
+      enum: ["efectivo", "transferencia"],
+      default: "efectivo",
     },
     amount: {
       type: Number,

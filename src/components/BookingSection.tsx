@@ -80,6 +80,17 @@ export default function BookingSection({
     }
   }, [selectedService]);
 
+  // Ensure selected service is always valid (price > 0) for the active vehicleType
+  useEffect(() => {
+    if (!service || (service.prices[vehicleType] || 0) <= 0) {
+      const firstValid = SERVICES_LIST.find((s) => s.prices[vehicleType] > 0);
+      if (firstValid) {
+        setService(firstValid);
+        onServiceChange(firstValid);
+      }
+    }
+  }, [vehicleType, service, onServiceChange]);
+
   // Active week tab for quick switching ("semana1" | "semana2" | "semana3")
   const [activeWeekTab, setActiveWeekTab] = useState<number>(0); // 0: esta semana, 1: próxima semana, 2: en 2 semanas
   const [customDateValue, setCustomDateValue] = useState<string>("");

@@ -115,6 +115,14 @@ export default function LiveStudioStatusStrip() {
   const activeCars = activeInStudio.filter((b) => b.vehicleType !== "moto");
   const activeMotos = activeInStudio.filter((b) => b.vehicleType === "moto");
 
+  // Privacy mask: keep only first 2 characters of license plate and mask the rest with asterisks (e.g. AB****)
+  const maskLicensePlate = (plate?: string): string => {
+    const clean = (plate || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (!clean) return "****";
+    if (clean.length <= 2) return `${clean}**`;
+    return `${clean.slice(0, 2)}${"*".repeat(Math.max(2, clean.length - 2))}`;
+  };
+
   // Build the 5 Real Physical Bays: 2 Car/SUV Bays + 3 Motorcycle Bays
   const bayCards: BayCardData[] = [
     ...[0, 1].map((idx): BayCardData => {
@@ -124,13 +132,14 @@ export default function LiveStudioStatusStrip() {
         const stNum = (Number(booking.stage) || 1) as BookingStage;
         const stCfg = STAGE_CONFIG[stNum] || STAGE_CONFIG[2];
         const vLabel = booking.vehicleType === "camioneta" ? "Camioneta" : "Automóvil";
+        const maskedPlate = maskLicensePlate(booking.licensePlate);
         return {
           bayId: `car-bay-${idx + 1}`,
           bayTitle,
           category: "auto",
           status: "ocupada",
-          plate: booking.licensePlate,
-          vehicleLabel: `${vLabel} • ${booking.licensePlate}`,
+          plate: maskedPlate,
+          vehicleLabel: `${vLabel} • ${maskedPlate}`,
           vehicleType: booking.vehicleType === "camioneta" ? "camioneta" : "carro",
           serviceName: booking.serviceName || "Lavado & Detailing",
           stageLabel: stCfg.shortLabel || stCfg.label,
@@ -158,13 +167,14 @@ export default function LiveStudioStatusStrip() {
       if (booking) {
         const stNum = (Number(booking.stage) || 1) as BookingStage;
         const stCfg = STAGE_CONFIG[stNum] || STAGE_CONFIG[2];
+        const maskedPlate = maskLicensePlate(booking.licensePlate);
         return {
           bayId: `moto-bay-${idx + 1}`,
           bayTitle,
           category: "moto",
           status: "ocupada",
-          plate: booking.licensePlate,
-          vehicleLabel: `Motocicleta • ${booking.licensePlate}`,
+          plate: maskedPlate,
+          vehicleLabel: `Motocicleta • ${maskedPlate}`,
           vehicleType: "moto",
           serviceName: booking.serviceName || "Lavado & Detailing Moto",
           stageLabel: stCfg.shortLabel || stCfg.label,

@@ -118,8 +118,8 @@ export default function StudioFacilitiesSection() {
               </div>
               <div>
                 <span className="text-[10px] text-slate-400 uppercase font-bold block">Horario de Atención</span>
-                <p className="text-xs font-bold text-white">Lunes a Sábado: 7:30 AM – 7:00 PM</p>
-                <p className="text-xs font-medium text-slate-300">Domingos y Festivos: 8:00 AM – 5:00 PM</p>
+                <p className="text-xs font-bold text-white">Lunes a Sábado: 8:00 AM – 6:00 PM</p>
+                <p className="text-xs font-medium text-slate-300">Domingo: 8:00 AM – 5:00 PM</p>
               </div>
             </div>
 

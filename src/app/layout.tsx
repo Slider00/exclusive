@@ -102,8 +102,8 @@ const jsonLdLocalBusiness = {
     {
       "@type": "OpeningHoursSpecification",
       "dayOfWeek": ["Sunday"],
-      "opens": "09:00",
-      "closes": "15:00"
+      "opens": "08:00",
+      "closes": "17:00"
     }
   ],
   "sameAs": [

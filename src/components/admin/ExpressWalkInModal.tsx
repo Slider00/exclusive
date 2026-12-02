@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { VehicleType, SERVICES_LIST, formatCurrency } from "@/data/servicesData";
 import {
   AdminBooking,
   saveNewBooking,
   DEFAULT_EMPLOYEES,
   getStoredEmployees,
+  getStoredBookings,
   getPromoEnabled,
   hasPlateUsedPromo,
   normalizePlate,
@@ -39,6 +40,7 @@ interface ExpressWalkInModalProps {
   onBookingCreated: (booking: AdminBooking) => void;
   canViewFinancials?: boolean;
   employees?: string[];
+  existingBookings?: AdminBooking[];
 }
 
 export default function ExpressWalkInModal({
@@ -47,6 +49,7 @@ export default function ExpressWalkInModal({
   onBookingCreated,
   canViewFinancials = true,
   employees,
+  existingBookings,
 }: ExpressWalkInModalProps) {
   const currentEmployees = employees && employees.length > 0 ? employees : getStoredEmployees();
   const [entryMode, setEntryMode] = useState<"walkin" | "scheduled">("walkin");
@@ -68,14 +71,90 @@ export default function ExpressWalkInModal({
   const [clientNotes, setClientNotes] = useState("");
   const [applyPromo, setApplyPromo] = useState(true);
   const [error, setError] = useState("");
+  const [matchedClient, setMatchedClient] = useState<{
+    name: string;
+    phone: string;
+    vehicleType: VehicleType;
+    visitsCount: number;
+  } | null>(null);
+  const lastAutoFilledPlateRef = useRef<string>("");
+
+  // Auto-fill returning customer details when an existing license plate is typed
+  useEffect(() => {
+    if (!isOpen) {
+      lastAutoFilledPlateRef.current = "";
+      setMatchedClient(null);
+      return;
+    }
+
+    const clean = normalizePlate(licensePlate);
+    if (clean.length < 5) {
+      if (lastAutoFilledPlateRef.current) {
+        lastAutoFilledPlateRef.current = "";
+      }
+      setMatchedClient(null);
+      return;
+    }
+
+    const pool =
+      existingBookings && existingBookings.length > 0
+        ? existingBookings
+        : getStoredBookings();
+
+    const plateMatches = pool.filter(
+      (b) => normalizePlate(b.licensePlate) === clean
+    );
+
+    if (plateMatches.length > 0) {
+      // Pick the most recent record with real customer details
+      const latest = plateMatches[0];
+      const foundName = latest.clientName?.trim() || "";
+      const foundPhone =
+        latest.clientPhone && latest.clientPhone !== "No registrado"
+          ? latest.clientPhone.trim()
+          : "";
+      const foundVehicle: VehicleType =
+        latest.vehicleType === "moto" || latest.vehicleType === "camioneta"
+          ? latest.vehicleType
+          : "carro";
+
+      setMatchedClient({
+        name: foundName || "Cliente Registrado",
+        phone: foundPhone || "Sin teléfono",
+        vehicleType: foundVehicle,
+        visitsCount: plateMatches.length,
+      });
+
+      if (lastAutoFilledPlateRef.current !== clean) {
+        lastAutoFilledPlateRef.current = clean;
+        if (foundName) setClientName(foundName);
+        if (foundPhone) setClientPhone(foundPhone);
+        setVehicleType(foundVehicle);
+        setBay(foundVehicle === "moto" ? "Bahía 3 (Motos)" : "Bahía 1 (Lavado)");
+
+        const validServices = SERVICES_LIST.filter((s) => s.prices[foundVehicle] > 0);
+        if (validServices.length > 0) {
+          const samePrevious = validServices.find((s) => s.id === latest.serviceId);
+          setSelectedServiceId(samePrevious ? samePrevious.id : validServices[0].id);
+        }
+      }
+    } else {
+      lastAutoFilledPlateRef.current = "";
+      setMatchedClient(null);
+    }
+  }, [licensePlate, isOpen, existingBookings]);
 
   if (!isOpen) return null;
 
+  const bookingsPool =
+    existingBookings && existingBookings.length > 0
+      ? existingBookings
+      : getStoredBookings();
   const isPromoGlobalEnabled = getPromoEnabled();
   const cleanAlphaPlate = normalizePlate(licensePlate);
   const isPlateReady = cleanAlphaPlate.length >= 5;
   const promoCheck = isPlateReady
-    ? hasPlateUsedPromo(licensePlate)
+    ? hasPlateUsedPromo(licensePlate, bookingsPool)
     : { used: false, previousBooking: undefined };
 
   const availableServices = SERVICES_LIST.filter(
@@ -159,6 +238,8 @@ export default function ExpressWalkInModal({
       setClientName("");
       setClientPhone("");
       setClientNotes("");
+      setMatchedClient(null);
+      lastAutoFilledPlateRef.current = "";
     } finally {
       setIsSubmitting(false);
     }
@@ -288,6 +369,17 @@ export default function ExpressWalkInModal({
                 />
               </div>
 
+              {/* Cliente frecuente detectado automáticamente por placa */}
+              {matchedClient && (
+                <div className="mt-2 p-2.5 rounded-xl bg-cyan-500/10 border border-cyan-400/35 text-[11px] text-cyan-200 flex items-start gap-2 animate-in fade-in">
+                  <CheckCircle className="w-3.5 h-3.5 text-cyan-400 shrink-0 mt-0.5" />
+                  <span>
+                    <strong className="text-white">Cliente encontrado ({matchedClient.visitsCount} {matchedClient.visitsCount === 1 ? "visita" : "visitas"}):</strong>{" "}
+                    {matchedClient.name} • Datos cargados automáticamente. Solo elige el lavado y observaciones.
+                  </span>
+                </div>
+              )}
+
               {/* Validador en tiempo real del Bono 15% OFF por Placa */}
               {isPromoGlobalEnabled && isPlateReady && (
                 <div className="mt-2">
@@ -340,6 +432,10 @@ export default function ExpressWalkInModal({
                       onClick={() => {
                         setVehicleType(item.id);
                         if (item.id === "moto") setBay("Bahía 3 (Motos)");
+                        const nextServices = SERVICES_LIST.filter((s) => s.prices[item.id] > 0);
+                        if (nextServices.length > 0 && !nextServices.some((s) => s.id === selectedServiceId)) {
+                          setSelectedServiceId(nextServices[0].id);
+                        }
                       }}
                       className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center gap-1 ${
                         isSelected
@@ -363,7 +459,7 @@ export default function ExpressWalkInModal({
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {availableServices.map((s) => {
-                const isSelected = s.id === selectedServiceId;
+                const isSelected = s.id === activeService?.id;
                 const cost = s.prices[vehicleType];
                 return (
                   <button
@@ -502,7 +598,7 @@ export default function ExpressWalkInModal({
                             : "bg-white/5 text-slate-400 hover:text-white"
                         }`}
                       >
-                        {m}
+                        {m === "tarjeta" ? "transferencia" : m}
                       </button>
                     )
                   )}
