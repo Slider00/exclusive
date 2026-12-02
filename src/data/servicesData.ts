@@ -1,9 +1,9 @@
-export type VehicleType = "carro" | "camioneta" | "moto";
+export type VehicleType = "carro" | "camioneta" | "moto" | "taxi";
 
 export interface ServiceItem {
   id: string;
   name: string;
-  category: "carro" | "camioneta" | "moto" | "todos";
+  category: "carro" | "camioneta" | "moto" | "taxi" | "todos";
   tagline: string;
   description: string;
   durationMinutes: number;
@@ -11,6 +11,7 @@ export interface ServiceItem {
     carro: number;
     camioneta: number;
     moto: number;
+    taxi: number;
   };
   features: string[];
   isPopular?: boolean;
@@ -30,6 +31,7 @@ export const SERVICES_LIST: ServiceItem[] = [
       carro: 30000,
       camioneta: 45000,
       moto: 0,
+      taxi: 0,
     },
     features: [
       "Lavado exterior completo con espuma activa",
@@ -51,6 +53,54 @@ export const SERVICES_LIST: ServiceItem[] = [
       carro: 55000,
       camioneta: 75000,
       moto: 0,
+      taxi: 0,
+    },
+    isPopular: true,
+    features: [
+      "Lavado exterior completo con espuma activa",
+      "Secado con toalla de microfibra y aire a presión",
+      "Aspirado profundo de piso, cojinería y baúl",
+      "Limpieza e hidratación de tablero, puertas y consola",
+      "Limpieza interior y exterior de vidrios",
+      "Aromatizante exclusivo de larga duración",
+      "Limpieza técnica del compartimiento del motor con desengrasante dieléctrico e hidratación de partes plásticas",
+      "Secado con aire a presión e hidratación de mangueras y plásticos",
+    ],
+  },
+  {
+    id: "taxi-sencilla",
+    name: "Lavado Sencillo — Taxi",
+    category: "taxi",
+    tagline: "Tarifa especial para taxis: limpieza rápida, impecable y lista para rodar",
+    description: "Lavado exterior completo con espuma activa, secado en microfibra y aire a presión, aspirada interior, aromatizante exclusivo, brillo en llantas y vidrios exteriores.",
+    durationMinutes: 30,
+    prices: {
+      carro: 0,
+      camioneta: 0,
+      moto: 0,
+      taxi: 25000,
+    },
+    features: [
+      "Lavado exterior completo con espuma activa",
+      "Secado con toalla de microfibra y aire a presión",
+      "Aspirada interior",
+      "Aromatizante exclusivo de larga duración",
+      "Hidratación y brillo protector en llantas",
+      "Limpieza de vidrios exteriores",
+    ],
+  },
+  {
+    id: "taxi-full",
+    name: "Lavado Full — Taxi",
+    category: "taxi",
+    tagline: "Tarifa especial para taxis: limpieza profunda interior, exterior y motor",
+    description: "Lavado exterior completo con espuma activa, aspirado profundo de piso, cojinería y baúl, hidratación de tablero y consola, más limpieza técnica del motor con desengrasante dieléctrico.",
+    durationMinutes: 60,
+    prices: {
+      carro: 0,
+      camioneta: 0,
+      moto: 0,
+      taxi: 45000,
     },
     isPopular: true,
     features: [
@@ -75,6 +125,7 @@ export const SERVICES_LIST: ServiceItem[] = [
       carro: 0,
       camioneta: 0,
       moto: 25000,
+      taxi: 0,
     },
     features: [
       "Lavado exterior completo con espuma activa pH neutro",
@@ -94,6 +145,7 @@ export const SERVICES_LIST: ServiceItem[] = [
       carro: 0,
       camioneta: 0,
       moto: 40000,
+      taxi: 0,
     },
     features: [
       "Lavado exterior completo con espuma activa pH neutro",
@@ -113,6 +165,7 @@ export const SERVICES_LIST: ServiceItem[] = [
       carro: 0,
       camioneta: 0,
       moto: 35000,
+      taxi: 0,
     },
     isPopular: true,
     features: [
@@ -134,6 +187,7 @@ export const SERVICES_LIST: ServiceItem[] = [
       carro: 0,
       camioneta: 0,
       moto: 50000,
+      taxi: 0,
     },
     isPopular: true,
     features: [
@@ -153,8 +207,9 @@ export const SERVICES_LIST: ServiceItem[] = [
     durationMinutes: 90,
     prices: {
       carro: 100000,
-      camioneta: 100000,
-      moto: 100000,
+      camioneta: 180000,
+      moto: 0,
+      taxi: 100000,
     },
     isPremium: true,
     isAdditional: true,

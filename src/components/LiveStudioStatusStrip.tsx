@@ -17,7 +17,7 @@ interface BayCardData {
   status: "ocupada" | "disponible";
   plate?: string;
   vehicleLabel: string;
-  vehicleType: "carro" | "camioneta" | "moto";
+  vehicleType: "carro" | "camioneta" | "moto" | "taxi";
   serviceName: string;
   stageLabel: string;
   stageNum?: number;
@@ -131,7 +131,12 @@ export default function LiveStudioStatusStrip() {
       if (booking) {
         const stNum = (Number(booking.stage) || 1) as BookingStage;
         const stCfg = STAGE_CONFIG[stNum] || STAGE_CONFIG[2];
-        const vLabel = booking.vehicleType === "camioneta" ? "Camioneta" : "Automóvil";
+        const vLabel =
+          booking.vehicleType === "camioneta"
+            ? "Camioneta"
+            : booking.vehicleType === "taxi"
+            ? "Taxi"
+            : "Automóvil";
         const maskedPlate = maskLicensePlate(booking.licensePlate);
         return {
           bayId: `car-bay-${idx + 1}`,
@@ -140,7 +145,12 @@ export default function LiveStudioStatusStrip() {
           status: "ocupada",
           plate: maskedPlate,
           vehicleLabel: `${vLabel} • ${maskedPlate}`,
-          vehicleType: booking.vehicleType === "camioneta" ? "camioneta" : "carro",
+          vehicleType:
+            booking.vehicleType === "camioneta"
+              ? "camioneta"
+              : booking.vehicleType === "taxi"
+              ? "taxi"
+              : "carro",
           serviceName: booking.serviceName || "Lavado & Detailing",
           stageLabel: stCfg.shortLabel || stCfg.label,
           stageNum: stNum,

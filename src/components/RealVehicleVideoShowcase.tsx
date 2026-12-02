@@ -82,6 +82,15 @@ const SHOWCASE_INFO: Record<
     videoSrc: "/videos/wash_moto.mp4?v=2",
     posterSrc: "/images/wash_moto.jpg",
   },
+  taxi: {
+    label: "Taxi",
+    shortLabel: "Taxi",
+    badge: "Protocolo Taxis & Servicio Público",
+    title: "Demostración: Lavado Rápido & Profundo Taxi",
+    subtitle: "Espuma activa pH 7.0, secado microfibra, aspirado y aromatización duradera",
+    videoSrc: "/videos/wash_carro.mp4?v=2",
+    posterSrc: "/images/wash_carro.jpg",
+  },
 };
 
 export default function RealVehicleVideoShowcase({

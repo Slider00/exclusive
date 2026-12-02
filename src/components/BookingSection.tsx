@@ -500,10 +500,11 @@ export default function BookingSection({
                   <span className="w-5 h-5 rounded-full bg-cyan-500/20 text-cyan-400 flex items-center justify-center text-xs">1</span>
                   Tipo de Vehículo
                 </label>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {[
                     { id: "carro" as VehicleType, name: "Automóvil", icon: "🚗" },
                     { id: "camioneta" as VehicleType, name: "Camioneta", icon: "🚙" },
+                    { id: "taxi" as VehicleType, name: "Taxi", icon: "🚕" },
                     { id: "moto" as VehicleType, name: "Motocicleta", icon: "🏍️" },
                   ].map((v) => (
                     <button

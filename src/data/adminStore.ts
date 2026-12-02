@@ -417,7 +417,7 @@ export function getSlotBayStatus(params: {
   });
 
   const carsBooked = slotBookings.filter(
-    (b) => b.vehicleType === "carro" || b.vehicleType === "camioneta" || !b.vehicleType
+    (b) => b.vehicleType !== "moto"
   ).length;
   const motosBooked = slotBookings.filter((b) => b.vehicleType === "moto").length;
   const totalBooked = carsBooked + motosBooked;

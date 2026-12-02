@@ -6,7 +6,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { Sparkles, Droplets, RotateCw, Eye, Loader2, Wind, Waves } from "lucide-react";
 
-export type VehicleType = "carro" | "camioneta" | "moto";
+export type VehicleType = "carro" | "camioneta" | "moto" | "taxi";
 
 interface ThreeVehicleCanvasProps {
   vehicleType?: VehicleType;
@@ -594,6 +594,7 @@ export default function ThreeVehicleCanvas({
       carro: "/models/carro.glb",
       camioneta: "/models/porsche.glb",
       moto: "/models/moto.glb",
+      taxi: "/models/carro.glb",
     };
 
     const targetUrl = modelPathMap[type];

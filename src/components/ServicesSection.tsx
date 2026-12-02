@@ -16,6 +16,7 @@ export default function ServicesSection({ currentVehicle, onSelectService }: Ser
   const vehicleLabels: Record<VehicleType, { name: string; icon: string }> = {
     carro: { name: "Automóvil / Sedán", icon: "🚗" },
     camioneta: { name: "Camioneta / SUV", icon: "🚙" },
+    taxi: { name: "Taxi", icon: "🚕" },
     moto: { name: "Motocicleta", icon: "🏍️" },
   };
 
@@ -45,7 +46,7 @@ export default function ServicesSection({ currentVehicle, onSelectService }: Ser
 
         {/* Vehicle filter chips */}
         <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mt-8">
-          {(["carro", "camioneta", "moto"] as VehicleType[]).map((type) => (
+          {(["carro", "camioneta", "taxi", "moto"] as VehicleType[]).map((type) => (
             <button
               key={type}
               onClick={() => setSelectedVehicleType(type)}

@@ -114,7 +114,9 @@ export default function ExpressWalkInModal({
           ? latest.clientPhone.trim()
           : "";
       const foundVehicle: VehicleType =
-        latest.vehicleType === "moto" || latest.vehicleType === "camioneta"
+        latest.vehicleType === "moto" ||
+        latest.vehicleType === "camioneta" ||
+        latest.vehicleType === "taxi"
           ? latest.vehicleType
           : "carro";
 
@@ -417,10 +419,11 @@ export default function ExpressWalkInModal({
               <label className="text-xs uppercase font-bold text-slate-300 block mb-1.5">
                 Tipo de Vehículo
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-4 gap-2">
                 {[
                   { id: "carro" as VehicleType, label: "Auto", icon: Car },
                   { id: "camioneta" as VehicleType, label: "SUV", icon: Truck },
+                  { id: "taxi" as VehicleType, label: "Taxi", icon: Car },
                   { id: "moto" as VehicleType, label: "Moto", icon: Bike },
                 ].map((item) => {
                   const Icon = item.icon;

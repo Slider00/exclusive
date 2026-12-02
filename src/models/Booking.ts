@@ -3,7 +3,7 @@ import mongoose, { Schema, Document, Model } from "mongoose";
 export interface IBooking {
   code: string;
   licensePlate: string;
-  vehicleType: "carro" | "camioneta" | "moto";
+  vehicleType: "carro" | "camioneta" | "moto" | "taxi";
   serviceId: string;
   serviceName: string;
   originalPrice?: number;
@@ -45,7 +45,7 @@ const BookingSchema = new Schema<IBooking>(
     },
     vehicleType: {
       type: String,
-      enum: ["carro", "camioneta", "moto"],
+      enum: ["carro", "camioneta", "moto", "taxi"],
       default: "carro",
       required: true,
     },
