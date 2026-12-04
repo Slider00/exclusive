@@ -21,9 +21,12 @@ export default function ServicesSection({ currentVehicle, onSelectService }: Ser
   };
 
   const filteredServices = SERVICES_LIST.filter((s) => {
+    if (s.isAdditional) return false;
     const matchesCategory = s.category === "todos" || s.category === selectedVehicleType;
     return matchesCategory && s.prices[selectedVehicleType] > 0;
   });
+
+  const additionalService = SERVICES_LIST.find((s) => s.isAdditional);
 
   return (
     <section id="servicios" className="py-20 px-4 max-w-7xl mx-auto relative">
@@ -63,8 +66,8 @@ export default function ServicesSection({ currentVehicle, onSelectService }: Ser
         </div>
       </div>
 
-      {/* Services Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+      {/* Services Grid (2 main options: Sencilla & Full per vehicle category) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 max-w-4xl mx-auto">
         {filteredServices.map((service) => {
           const price = service.prices[selectedVehicleType];
           if (price === 0) return null; // service not available for this vehicle
@@ -151,6 +154,65 @@ export default function ServicesSection({ currentVehicle, onSelectService }: Ser
           );
         })}
       </div>
+
+      {/* Optional Add-on Service Banner: Desmanchada y Brillada (No fixed price) */}
+      {additionalService && (
+        <div className="mt-8 sm:mt-10 max-w-4xl mx-auto">
+          <div className="relative rounded-3xl p-6 sm:p-7 glass-card border-amber-500/30 ring-1 ring-amber-500/20">
+            <div className="absolute -top-3.5 right-6 px-3 py-1 rounded-full bg-gradient-to-r from-amber-400 to-amber-600 text-black text-[11px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1">
+              <Sparkles className="w-3 h-3 fill-black" />
+              <span>Servicio Adicional Opcional</span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+              <div className="md:col-span-7">
+                <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
+                  <Clock className="w-3.5 h-3.5 text-amber-400" />
+                  <span>~{additionalService.durationMinutes} minutos aprox.</span>
+                  <span className="text-slate-600">•</span>
+                  <span className="text-amber-300 font-semibold">Agregable al agendar</span>
+                </div>
+                <h3 className="text-xl sm:text-2xl font-bold text-white mb-2 tracking-tight">
+                  {additionalService.name}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-400 mb-4 leading-relaxed">
+                  {additionalService.description}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {additionalService.features.map((feat, idx) => (
+                    <div key={idx} className="flex items-start gap-2 text-xs text-slate-300">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                      <span>{feat}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="md:col-span-5 pt-4 md:pt-0 md:pl-6 border-t md:border-t-0 md:border-l border-white/10 flex flex-col justify-between gap-4">
+                <div>
+                  <span className="text-[11px] text-amber-300/90 uppercase font-bold tracking-wider block mb-1">
+                    Cotización Según Vehículo
+                  </span>
+                  <p className="text-base sm:text-lg font-black text-white leading-snug">
+                    Precio a confirmar en sede o por WhatsApp
+                  </p>
+                  <p className="text-xs text-slate-400 mt-1">
+                    El valor varía según el tipo y estado de la pintura de tu vehículo. Puedes marcarlo opcionalmente al agendar tu lavado Sencillo o Full.
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => onSelectService({ ...additionalService }, selectedVehicleType)}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold text-xs sm:text-sm bg-amber-500/15 hover:bg-amber-400 hover:text-black text-amber-300 border border-amber-400/40 transition-all duration-300 active:scale-95 group"
+                >
+                  <span>Agregar al Agendamiento</span>
+                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

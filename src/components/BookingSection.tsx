@@ -49,12 +49,18 @@ export default function BookingSection({
   onVehicleChange,
   onServiceChange,
 }: BookingSectionProps) {
-  // Current active service fallback
-  const activeService = selectedService || SERVICES_LIST[0];
+  // Current active service fallback (main washes only; additional services are checkboxes)
+  const activeService =
+    selectedService && !selectedService.isAdditional
+      ? selectedService
+      : SERVICES_LIST.find((s) => !s.isAdditional && s.prices[selectedVehicle] > 0) || SERVICES_LIST[0];
 
   // Form State
   const [vehicleType, setVehicleType] = useState<VehicleType>(selectedVehicle);
   const [service, setService] = useState<ServiceItem>(activeService);
+  const [includeDesmanchada, setIncludeDesmanchada] = useState<boolean>(
+    Boolean(selectedService?.isAdditional)
+  );
   const [selectedDayIndex, setSelectedDayIndex] = useState<number>(0);
   const [selectedTimeSlot, setSelectedTimeSlot] = useState<string>("");
   const [licensePlate, setLicensePlate] = useState<string>("");
@@ -76,14 +82,26 @@ export default function BookingSection({
 
   useEffect(() => {
     if (selectedService) {
-      setService(selectedService);
+      if (selectedService.isAdditional) {
+        setIncludeDesmanchada(true);
+        const firstMain = SERVICES_LIST.find(
+          (s) => !s.isAdditional && s.prices[selectedVehicle] > 0
+        );
+        if (firstMain) {
+          setService(firstMain);
+        }
+      } else {
+        setService(selectedService);
+      }
     }
-  }, [selectedService]);
+  }, [selectedService, selectedVehicle]);
 
-  // Ensure selected service is always valid (price > 0) for the active vehicleType
+  // Ensure selected service is always a valid main wash (not an additional checkbox) for the active vehicleType
   useEffect(() => {
-    if (!service || (service.prices[vehicleType] || 0) <= 0) {
-      const firstValid = SERVICES_LIST.find((s) => s.prices[vehicleType] > 0);
+    if (!service || service.isAdditional || (service.prices[vehicleType] || 0) <= 0) {
+      const firstValid = SERVICES_LIST.find(
+        (s) => !s.isAdditional && s.prices[vehicleType] > 0
+      );
       if (firstValid) {
         setService(firstValid);
         onServiceChange(firstValid);
@@ -384,13 +402,25 @@ export default function BookingSection({
     // Simulate instant local reservation storage
     setTimeout(() => {
       const bookingCode = `EXC-${Math.floor(100000 + Math.random() * 900000)}`;
+      const finalServiceName = includeDesmanchada
+        ? `${service.name} + Desmanchada y Brillada`
+        : service.name;
+      const noteParts: string[] = [];
+      if (clientNotes.trim()) noteParts.push(clientNotes.trim());
+      if (includeDesmanchada) {
+        noteParts.push(
+          "[Adicional: Desmanchada y Brillada — Precio a confirmar en sede o por WhatsApp]"
+        );
+      }
+      if (applyPromoNow) noteParts.push("[Bono Inauguración 15% OFF Aplicado]");
+
       const newBooking = {
         id: `b-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
         code: bookingCode,
         licensePlate: licensePlate.toUpperCase(),
         vehicleType,
         serviceId: service.id,
-        serviceName: service.name,
+        serviceName: finalServiceName,
         originalPrice: basePrice,
         discountPercent: applyPromoNow ? 15 : 0,
         promoCode: applyPromoNow ? "INAUGURACION15" : "",
@@ -400,9 +430,7 @@ export default function BookingSection({
         time: selectedTimeSlot,
         clientName,
         clientPhone,
-        clientNotes: applyPromoNow
-          ? `${clientNotes ? clientNotes + " • " : ""}[Bono Inauguración 15% OFF Aplicado]`
-          : clientNotes,
+        clientNotes: noteParts.join(" • "),
         isWalkIn: false,
         bay: bayStatus.assignedBayName,
         stage: 1,
@@ -451,10 +479,14 @@ export default function BookingSection({
   // WhatsApp pre-filled message generator
   const getWhatsAppBookingLink = () => {
     if (!bookingConfirmed) return "#";
+    const hasDesmanchada = bookingConfirmed.serviceName?.includes("Desmanchada y Brillada");
     const promoLine =
       bookingConfirmed.discountPercent > 0
         ? `🎁 *Bono Aplicado:* 15% OFF Inauguración (-${formatCurrency((bookingConfirmed.originalPrice || bookingConfirmed.price) - bookingConfirmed.price)})\n`
         : "";
+    const desmanchadaPriceNote = hasDesmanchada
+      ? ` (+ Desmanchada y Brillada: valor por confirmar en sede o WhatsApp)`
+      : "";
     const text = encodeURIComponent(
       `¡Hola Exclusive Detailing! Acabo de agendar una cita.\n\n` +
       `📌 *Código Cita:* ${bookingConfirmed.code}\n` +
@@ -465,7 +497,7 @@ export default function BookingSection({
       `⏰ *Hora:* ${bookingConfirmed.time}\n` +
       `👤 *Cliente:* ${bookingConfirmed.clientName}\n` +
       promoLine +
-      `💰 *Valor Final:* ${formatCurrency(bookingConfirmed.price)}\n\n` +
+      `💰 *Valor Lavado:* ${formatCurrency(bookingConfirmed.price)}${desmanchadaPriceNote}\n\n` +
       `Por favor confirmar recepción. ¡Gracias!`
     );
     // WhatsApp phone number configured in BUSINESS_CONFIG (src/data/servicesData.ts)
@@ -534,7 +566,7 @@ export default function BookingSection({
                   Servicio Seleccionado
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {SERVICES_LIST.filter(s => s.prices[vehicleType] > 0).map((s) => (
+                  {SERVICES_LIST.filter((s) => !s.isAdditional && s.prices[vehicleType] > 0).map((s) => (
                     <button
                       key={s.id}
                       type="button"
@@ -563,6 +595,36 @@ export default function BookingSection({
                     </button>
                   ))}
                 </div>
+
+                {/* Optional Add-on Checkbox: Desmanchada y Brillada (No price shown) */}
+                <label
+                  className={`mt-3 flex items-start gap-3 p-3.5 rounded-2xl border cursor-pointer transition-all select-none ${
+                    includeDesmanchada
+                      ? "bg-amber-500/10 border-amber-400/70 ring-1 ring-amber-400/40 text-white"
+                      : "bg-white/[0.03] border-white/10 text-slate-300 hover:border-slate-600 hover:bg-white/[0.05]"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={includeDesmanchada}
+                    onChange={(e) => setIncludeDesmanchada(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded accent-amber-400 border-white/20 bg-black/50 shrink-0 cursor-pointer"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        Agregar Desmanchada y Brillada
+                      </span>
+                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300">
+                        Adicional Opcional
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
+                      El valor se indica en sede o por WhatsApp, ya que varía según el tipo y estado del vehículo.
+                    </p>
+                  </div>
+                </label>
               </div>
 
               {/* STEP 3: Calendario de la Semana y Días Futuros */}
@@ -901,6 +963,17 @@ export default function BookingSection({
                     <span>Tratamiento:</span>
                     <span className="font-semibold text-white">{service.name}</span>
                   </div>
+                  {includeDesmanchada && (
+                    <div className="flex justify-between items-start gap-2 text-amber-300">
+                      <span className="flex items-center gap-1 shrink-0">
+                        <Sparkles className="w-3 h-3 shrink-0" />
+                        <span>Adicional:</span>
+                      </span>
+                      <span className="font-semibold text-right">
+                        Desmanchada y Brillada (Precio en sede / WhatsApp)
+                      </span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-slate-300">
                     <span>Vehículo:</span>
                     <span className="font-semibold text-cyan-400 uppercase">{vehicleType}</span>
@@ -932,9 +1005,16 @@ export default function BookingSection({
                     </>
                   )}
                   <div className="flex justify-between items-center">
-                    <span className="text-xs font-bold text-slate-300">Total Estimado:</span>
+                    <span className="text-xs font-bold text-slate-300">
+                      {includeDesmanchada ? "Total Lavado:" : "Total Estimado:"}
+                    </span>
                     <span className="text-2xl font-black text-white">{formatCurrency(currentPrice)}</span>
                   </div>
+                  {includeDesmanchada && (
+                    <p className="text-[10px] text-amber-300/90 text-right">
+                      * Valor de Desmanchada y Brillada se confirma en sede o por WhatsApp.
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -1023,14 +1103,23 @@ export default function BookingSection({
                   {bookingConfirmed.clientName}
                 </span>
               </div>
-              <div className="col-span-2 pt-3 border-t border-white/5 flex justify-between items-center">
+              <div className="col-span-2 pt-3 border-t border-white/5 flex justify-between items-center gap-3">
                 <div>
                   <span className="text-slate-400 block text-[11px]">Tratamiento:</span>
                   <span className="font-bold text-white text-sm">{bookingConfirmed.serviceName}</span>
                 </div>
                 <div className="text-right">
-                  <span className="text-slate-400 block text-[11px]">Total a Pagar en Sitio:</span>
+                  <span className="text-slate-400 block text-[11px]">
+                    {bookingConfirmed.serviceName?.includes("Desmanchada y Brillada")
+                      ? "Total Lavado (Sitio):"
+                      : "Total a Pagar en Sitio:"}
+                  </span>
                   <span className="text-xl font-black text-emerald-400">{formatCurrency(bookingConfirmed.price)}</span>
+                  {bookingConfirmed.serviceName?.includes("Desmanchada y Brillada") && (
+                    <span className="block text-[10px] text-amber-300">
+                      + Adicional a confirmar en sede / WhatsApp
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -1073,6 +1162,7 @@ export default function BookingSection({
                 setSelectedTimeSlot("");
                 setLicensePlate("");
                 setClientNotes("");
+                setIncludeDesmanchada(false);
               }}
               className="w-full py-3 rounded-xl font-semibold text-xs bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition-colors"
             >

@@ -59,6 +59,7 @@ export default function ExpressWalkInModal({
   const [licensePlate, setLicensePlate] = useState("");
   const [vehicleType, setVehicleType] = useState<VehicleType>("carro");
   const [selectedServiceId, setSelectedServiceId] = useState("lavada-full");
+  const [includeDesmanchada, setIncludeDesmanchada] = useState(false);
   const [clientName, setClientName] = useState("");
   const [clientPhone, setClientPhone] = useState("");
   const [bay, setBay] = useState("Bahía 1 (Lavado)");
@@ -84,6 +85,7 @@ export default function ExpressWalkInModal({
     if (!isOpen) {
       lastAutoFilledPlateRef.current = "";
       setMatchedClient(null);
+      setIncludeDesmanchada(false);
       return;
     }
 
@@ -134,7 +136,9 @@ export default function ExpressWalkInModal({
         setVehicleType(foundVehicle);
         setBay(foundVehicle === "moto" ? "Bahía 3 (Motos)" : "Bahía 1 (Lavado)");
 
-        const validServices = SERVICES_LIST.filter((s) => s.prices[foundVehicle] > 0);
+        const validServices = SERVICES_LIST.filter(
+          (s) => !s.isAdditional && s.prices[foundVehicle] > 0
+        );
         if (validServices.length > 0) {
           const samePrevious = validServices.find((s) => s.id === latest.serviceId);
           setSelectedServiceId(samePrevious ? samePrevious.id : validServices[0].id);
@@ -160,7 +164,7 @@ export default function ExpressWalkInModal({
     : { used: false, previousBooking: undefined };
 
   const availableServices = SERVICES_LIST.filter(
-    (s) => s.prices[vehicleType] > 0
+    (s) => !s.isAdditional && s.prices[vehicleType] > 0
   );
   const activeService =
     availableServices.find((s) => s.id === selectedServiceId) ||
@@ -207,11 +211,23 @@ export default function ExpressWalkInModal({
     setIsSubmitting(true);
 
     try {
+      const finalServiceName = includeDesmanchada
+        ? `${activeService.name} + Desmanchada y Brillada`
+        : activeService.name;
+      const noteParts: string[] = [];
+      if (clientNotes.trim()) noteParts.push(clientNotes.trim());
+      if (includeDesmanchada) {
+        noteParts.push(
+          "[Adicional: Desmanchada y Brillada — Precio a confirmar en sede o por WhatsApp]"
+        );
+      }
+      if (applyPromoNow) noteParts.push("[Bono Inauguración 15% OFF]");
+
       const created = saveNewBooking({
         licensePlate: cleanPlate,
         vehicleType,
         serviceId: activeService.id,
-        serviceName: activeService.name,
+        serviceName: finalServiceName,
         originalPrice: basePrice,
         discountPercent: applyPromoNow ? 15 : 0,
         promoCode: applyPromoNow ? "INAUGURACION15" : "",
@@ -221,9 +237,7 @@ export default function ExpressWalkInModal({
         time: timeValue,
         clientName: clientName.trim(),
         clientPhone: clientPhone.trim() || "No registrado",
-        clientNotes: applyPromoNow
-          ? `${clientNotes.trim() ? clientNotes.trim() + " • " : ""}[Bono Inauguración 15% OFF]`
-          : clientNotes.trim() || undefined,
+        clientNotes: noteParts.length > 0 ? noteParts.join(" • ") : undefined,
         isWalkIn,
         bay,
         stage: isWalkIn ? stage : 1,
@@ -240,6 +254,7 @@ export default function ExpressWalkInModal({
       setClientName("");
       setClientPhone("");
       setClientNotes("");
+      setIncludeDesmanchada(false);
       setMatchedClient(null);
       lastAutoFilledPlateRef.current = "";
     } finally {
@@ -435,7 +450,9 @@ export default function ExpressWalkInModal({
                       onClick={() => {
                         setVehicleType(item.id);
                         if (item.id === "moto") setBay("Bahía 3 (Motos)");
-                        const nextServices = SERVICES_LIST.filter((s) => s.prices[item.id] > 0);
+                        const nextServices = SERVICES_LIST.filter(
+                          (s) => !s.isAdditional && s.prices[item.id] > 0
+                        );
                         if (nextServices.length > 0 && !nextServices.some((s) => s.id === selectedServiceId)) {
                           setSelectedServiceId(nextServices[0].id);
                         }
@@ -492,6 +509,36 @@ export default function ExpressWalkInModal({
                 );
               })}
             </div>
+
+            {/* Optional Add-on Checkbox: Desmanchada y Brillada (No price shown) */}
+            <label
+              className={`mt-2.5 flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all select-none ${
+                includeDesmanchada
+                  ? "bg-amber-500/15 border-amber-400/70 text-white"
+                  : "bg-white/[0.03] border-white/10 text-slate-300 hover:border-white/25"
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={includeDesmanchada}
+                onChange={(e) => setIncludeDesmanchada(e.target.checked)}
+                className="mt-0.5 w-4 h-4 rounded accent-amber-400 border-white/20 bg-black/50 shrink-0 cursor-pointer"
+              />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    Agregar Desmanchada y Brillada
+                  </span>
+                  <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/30 text-amber-300">
+                    Adicional Opcional
+                  </span>
+                </div>
+                <p className="text-[10px] text-slate-400 mt-0.5">
+                  El valor se indica en sede o por WhatsApp según el tipo y estado del vehículo.
+                </p>
+              </div>
+            </label>
           </div>
 
           {/* 3. Datos del Cliente */}
@@ -640,7 +687,8 @@ export default function ExpressWalkInModal({
               {canViewFinancials ? (
                 <>
                   <span className="text-[11px] text-slate-400 uppercase font-bold tracking-wider">
-                    Total a Cobrar {canApplyPromo ? "(Con 15% OFF)" : ""}
+                    {includeDesmanchada ? "Total Lavado" : "Total a Cobrar"}{" "}
+                    {canApplyPromo ? "(Con 15% OFF)" : ""}
                   </span>
                   <div className="flex items-baseline gap-2">
                     <p className="text-2xl sm:text-3xl font-black text-cyan-400 font-mono">
@@ -652,11 +700,20 @@ export default function ExpressWalkInModal({
                       </span>
                     )}
                   </div>
+                  {includeDesmanchada && (
+                    <span className="block text-[10px] text-amber-300 font-semibold mt-0.5">
+                      + Desmanchada y Brillada (valor a confirmar)
+                    </span>
+                  )}
                 </>
               ) : (
                 <>
                   <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Servicio Asignado</span>
-                  <p className="text-sm sm:text-base font-bold text-cyan-400">{activeService.name}</p>
+                  <p className="text-sm sm:text-base font-bold text-cyan-400">
+                    {includeDesmanchada
+                      ? `${activeService.name} + Desmanchada y Brillada`
+                      : activeService.name}
+                  </p>
                 </>
               )}
             </div>
