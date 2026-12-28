@@ -287,16 +287,18 @@ export default function CustomerReceiptModal({
                   {formatCurrency(booking.originalPrice || booking.price || 0)}
                 </span>
               </div>
-              <div className="flex justify-between text-slate-600">
-                <span>
-                  Descuentos{booking.discountPercent ? ` (Bono ${booking.discountPercent}% OFF)` : ""}:
-                </span>
-                <span className={`font-mono ${booking.discountPercent ? "text-emerald-700 font-bold" : ""}`}>
-                  {booking.discountPercent && booking.originalPrice
-                    ? `-${formatCurrency(booking.originalPrice - booking.price)}`
-                    : "$ 0"}
-                </span>
-              </div>
+              {Boolean(booking.discountPercent && booking.discountPercent > 0) && (
+                <div className="flex justify-between text-slate-600">
+                  <span>
+                    Descuentos (Bono {booking.discountPercent}% OFF):
+                  </span>
+                  <span className="font-mono text-emerald-700 font-bold">
+                    {booking.originalPrice
+                      ? `-${formatCurrency(booking.originalPrice - booking.price)}`
+                      : "$ 0"}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between text-slate-600">
                 <span>IVA / Impuestos (Incluido):</span>
                 <span className="font-mono">$ 0</span>

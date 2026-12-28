@@ -480,16 +480,9 @@ export function normalizePlate(plate: string): string {
   return (plate || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
-// Helper: Check if Inauguration 15% OFF Promo is globally enabled by Admin
+// Helper: Check if Inauguration 15% OFF Promo is globally enabled by Admin (permanently disabled)
 export function getPromoEnabled(): boolean {
-  if (typeof window === "undefined") return true;
-  try {
-    const val = localStorage.getItem(STORAGE_KEY_PROMO_ENABLED);
-    if (val === null) return true; // Enabled by default
-    return val === "true";
-  } catch {
-    return true;
-  }
+  return false;
 }
 
 // Helper: Toggle Inauguration 15% OFF Promo from Admin Panel

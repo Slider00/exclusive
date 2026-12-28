@@ -253,6 +253,6 @@ export const BUSINESS_CONFIG = {
   address: "Calle 28 #74A-10 Belén Granadas",
   slogan: "Calidad, Rapidez y Estilo",
   openingDate: "21 de Noviembre",
-  discountPromo: "15% OFF en cualquiera de las lavadas",
-  defaultWhatsAppMessage: "Hola Exclusive Detallado de Vehículos, me gustaría agendar una lavada y reclamar el bono del 15% OFF.",
+  discountPromo: "",
+  defaultWhatsAppMessage: "Hola Exclusive Detallado de Vehículos, me gustaría agendar una lavada para mi vehículo.",
 };

@@ -8,8 +8,6 @@ import {
   DEFAULT_EMPLOYEES,
   getStoredEmployees,
   getStoredBookings,
-  getPromoEnabled,
-  hasPlateUsedPromo,
   normalizePlate,
   getColombiaNow,
 } from "@/data/adminStore";
@@ -70,7 +68,6 @@ export default function ExpressWalkInModal({
   const [paymentMethod, setPaymentMethod] = useState<AdminBooking["paymentMethod"]>("pendiente");
   const [isPaid, setIsPaid] = useState(false);
   const [clientNotes, setClientNotes] = useState("");
-  const [applyPromo, setApplyPromo] = useState(true);
   const [error, setError] = useState("");
   const [matchedClient, setMatchedClient] = useState<{
     name: string;
@@ -152,17 +149,6 @@ export default function ExpressWalkInModal({
 
   if (!isOpen) return null;
 
-  const bookingsPool =
-    existingBookings && existingBookings.length > 0
-      ? existingBookings
-      : getStoredBookings();
-  const isPromoGlobalEnabled = getPromoEnabled();
-  const cleanAlphaPlate = normalizePlate(licensePlate);
-  const isPlateReady = cleanAlphaPlate.length >= 5;
-  const promoCheck = isPlateReady
-    ? hasPlateUsedPromo(licensePlate, bookingsPool)
-    : { used: false, previousBooking: undefined };
-
   const availableServices = SERVICES_LIST.filter(
     (s) => !s.isAdditional && s.prices[vehicleType] > 0
   );
@@ -170,10 +156,7 @@ export default function ExpressWalkInModal({
     availableServices.find((s) => s.id === selectedServiceId) ||
     availableServices[0];
   const basePrice = activeService ? activeService.prices[vehicleType] : 0;
-  const canApplyPromo =
-    isPromoGlobalEnabled && isPlateReady && !promoCheck.used && applyPromo;
-  const discountAmount = canApplyPromo ? Math.round(basePrice * 0.15) : 0;
-  const price = Math.max(0, basePrice - discountAmount);
+  const price = basePrice;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -190,11 +173,7 @@ export default function ExpressWalkInModal({
     }
 
     const cleanPlate = licensePlate.trim().toUpperCase();
-    const latestPromoCheck = hasPlateUsedPromo(cleanPlate);
-    const applyPromoNow =
-      isPromoGlobalEnabled && !latestPromoCheck.used && applyPromo;
-    const finalDiscount = applyPromoNow ? Math.round(basePrice * 0.15) : 0;
-    const finalPrice = Math.max(0, basePrice - finalDiscount);
+    const finalPrice = basePrice;
 
     const isWalkIn = entryMode === "walkin";
     const colIso = getColombiaNow().isoDate;
@@ -221,7 +200,6 @@ export default function ExpressWalkInModal({
           "[Adicional: Desmanchada y Brillada — Precio a confirmar en sede o por WhatsApp]"
         );
       }
-      if (applyPromoNow) noteParts.push("[Bono Inauguración 15% OFF]");
 
       const created = saveNewBooking({
         licensePlate: cleanPlate,
@@ -229,8 +207,8 @@ export default function ExpressWalkInModal({
         serviceId: activeService.id,
         serviceName: finalServiceName,
         originalPrice: basePrice,
-        discountPercent: applyPromoNow ? 15 : 0,
-        promoCode: applyPromoNow ? "INAUGURACION15" : "",
+        discountPercent: 0,
+        promoCode: "",
         price: finalPrice,
         day: dayLabel,
         appointmentDate,
@@ -394,38 +372,6 @@ export default function ExpressWalkInModal({
                     <strong className="text-white">Cliente encontrado ({matchedClient.visitsCount} {matchedClient.visitsCount === 1 ? "visita" : "visitas"}):</strong>{" "}
                     {matchedClient.name} • Datos cargados automáticamente. Solo elige el lavado y observaciones.
                   </span>
-                </div>
-              )}
-
-              {/* Validador en tiempo real del Bono 15% OFF por Placa */}
-              {isPromoGlobalEnabled && isPlateReady && (
-                <div className="mt-2">
-                  {promoCheck.used ? (
-                    <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 flex items-start gap-2">
-                      <AlertCircle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
-                      <span>
-                        <strong>Bono 15% ya usado:</strong> Esta placa ya redimió su descuento único{promoCheck.previousBooking?.code ? ` (${promoCheck.previousBooking.code})` : ""}.
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-[11px] text-emerald-200 flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-1.5 font-bold">
-                        <Tag className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                        <span>Bono 15% OFF Disponible</span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setApplyPromo(!applyPromo)}
-                        className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase transition-all cursor-pointer ${
-                          applyPromo
-                            ? "bg-emerald-400 text-slate-950"
-                            : "bg-white/10 text-slate-300"
-                        }`}
-                      >
-                        {applyPromo ? "Aplicado ✓" : "Aplicar 15%"}
-                      </button>
-                    </div>
-                  )}
                 </div>
               )}
             </div>
@@ -687,18 +633,12 @@ export default function ExpressWalkInModal({
               {canViewFinancials ? (
                 <>
                   <span className="text-[11px] text-slate-400 uppercase font-bold tracking-wider">
-                    {includeDesmanchada ? "Total Lavado" : "Total a Cobrar"}{" "}
-                    {canApplyPromo ? "(Con 15% OFF)" : ""}
+                    {includeDesmanchada ? "Total Lavado" : "Total a Cobrar"}
                   </span>
                   <div className="flex items-baseline gap-2">
                     <p className="text-2xl sm:text-3xl font-black text-cyan-400 font-mono">
                       {formatCurrency(price)}
                     </p>
-                    {canApplyPromo && (
-                      <span className="text-xs text-slate-500 line-through font-mono">
-                        {formatCurrency(basePrice)}
-                      </span>
-                    )}
                   </div>
                   {includeDesmanchada && (
                     <span className="block text-[10px] text-amber-300 font-semibold mt-0.5">

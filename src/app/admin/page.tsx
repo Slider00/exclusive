@@ -19,8 +19,6 @@ import {
   getStoredExpenses,
   createWhatsAppReadyLink,
   syncWithBackend,
-  getPromoEnabled,
-  setPromoEnabled,
   getProductsSectionEnabled,
   setProductsSectionEnabled,
   getSlotsForDate,
@@ -138,7 +136,6 @@ export default function AdminDashboardPage() {
 
   // Time slots blocked state (for capacity management)
   const [blockedSlots, setBlockedSlots] = useState<string[]>([]);
-  const [isPromoEnabled, setIsPromoEnabledState] = useState<boolean>(true);
   const [isProductsSectionEnabled, setIsProductsSectionEnabledState] = useState<boolean>(true);
   const [agendaSlots, setAgendaSlots] = useState<Array<{ time: string; available: boolean }>>(TIME_SLOTS);
   const [slotCapacity, setSlotCapacityState] = useState<number>(1);
@@ -378,7 +375,6 @@ export default function AdminDashboardPage() {
     setExpenses(e);
     setProducts(p);
     setEmployeesList(emp);
-    setIsPromoEnabledState(getPromoEnabled());
     setIsProductsSectionEnabledState(getProductsSectionEnabled());
     setSlotCapacityState(getSlotCapacity());
     setAgendaSlots(getSlotsForDate(agendaDate));
@@ -1220,35 +1216,6 @@ export default function AdminDashboardPage() {
           <div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-2 w-full md:w-auto">
             {canViewFinancials && (
               <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextState = !isPromoEnabled;
-                    setPromoEnabled(nextState);
-                    setIsPromoEnabledState(nextState);
-                    pushAdminToast({
-                      type: nextState ? "success" : "warning",
-                      title: nextState ? "🎁 Bono 15% OFF Activado" : "⏸️ Bono 15% OFF Desactivado",
-                      message: nextState
-                        ? "Los clientes nuevos podrán redimir el 15% OFF por placa."
-                        : "El descuento de inauguración quedó oculto en la web.",
-                    });
-                  }}
-                  className={`h-10 px-3 rounded-xl text-xs font-bold border transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                    isPromoEnabled
-                      ? "bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/40"
-                      : "bg-white/5 hover:bg-white/10 text-slate-400 border-white/15"
-                  }`}
-                  title={
-                    isPromoEnabled
-                      ? "Bono 15% OFF Activo (Clic para desactivar)"
-                      : "Bono 15% OFF Desactivado (Clic para activar)"
-                  }
-                >
-                  <Tag className={`w-3.5 h-3.5 shrink-0 ${isPromoEnabled ? "text-emerald-400" : "text-slate-500"}`} />
-                  <span>{isPromoEnabled ? "15% OFF: Activo" : "15% OFF: Inactivo"}</span>
-                </button>
-
                 <button
                   type="button"
                   onClick={() => {

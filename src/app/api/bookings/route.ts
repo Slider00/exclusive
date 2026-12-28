@@ -93,31 +93,11 @@ export async function POST(req: NextRequest) {
     }
 
     const rawPlate = (data.licensePlate || "EXC-000").toUpperCase();
-    const cleanAlphaPlate = rawPlate.replace(/[^A-Z0-9]/g, "");
 
-    let discountPercent = Number(data.discountPercent) || 0;
-    let promoCode = data.promoCode ? String(data.promoCode).toUpperCase() : "";
+    const discountPercent = 0;
+    const promoCode = "";
     const originalPrice = Number(data.originalPrice) || Number(data.price) || 0;
-    let finalPrice = Number(data.price) || 0;
-
-    // Server-side guard: ensure a plate can only redeem INAUGURACION15 once
-    if (discountPercent > 0 || promoCode === "INAUGURACION15") {
-      const allPlateBookings = await Booking.find({
-        $or: [{ discountPercent: { $gt: 0 } }, { promoCode: "INAUGURACION15" }],
-      }).lean();
-
-      const alreadyUsed = allPlateBookings.some(
-        (b: any) =>
-          (b.licensePlate || "").toUpperCase().replace(/[^A-Z0-9]/g, "") ===
-          cleanAlphaPlate
-      );
-
-      if (alreadyUsed) {
-        discountPercent = 0;
-        promoCode = "";
-        finalPrice = originalPrice;
-      }
-    }
+    const finalPrice = Number(data.price) || originalPrice;
 
     const newBooking: any = await Booking.create({
       code,

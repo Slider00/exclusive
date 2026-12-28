@@ -4,8 +4,6 @@ import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import { ServiceItem, SERVICES_LIST, formatCurrency, TIME_SLOTS, BUSINESS_CONFIG } from "@/data/servicesData";
 import {
-  getPromoEnabled,
-  hasPlateUsedPromo,
   normalizePlate,
   getStoredBookings,
   getSlotsForDate,
@@ -73,8 +71,6 @@ export default function BookingSection({
   const [bookingConfirmed, setBookingConfirmed] = useState<any | null>(null);
   const [formError, setFormError] = useState<string>("");
   const [isReceiptOpen, setIsReceiptOpen] = useState<boolean>(false);
-  const [isPromoGlobalEnabled, setIsPromoGlobalEnabled] = useState<boolean>(true);
-  const [wantPromoDiscount, setWantPromoDiscount] = useState<boolean>(true);
 
   useEffect(() => {
     setVehicleType(selectedVehicle);
@@ -183,16 +179,15 @@ export default function BookingSection({
     });
     setWeekDays(computedDays);
 
-    // Load existing bookings, promo status and blocked slots to verify capacity & promo eligibility
+    // Load existing bookings and blocked slots to verify capacity
     try {
       const stored = getStoredBookings();
       setExistingBookings(stored);
       const blocked = JSON.parse(localStorage.getItem("exclusive_blocked_slots") || "[]");
       setBlockedSlots(blocked);
-      setIsPromoGlobalEnabled(getPromoEnabled());
       setSlotCapacityState(getSlotCapacity());
 
-      // Also fetch latest bookings from MongoDB so promo check is 100% up-to-date across devices
+      // Fetch latest bookings from MongoDB so slot capacity is 100% up-to-date across devices
       fetch("/api/bookings")
         .then((r) => r.json())
         .then((data) => {
@@ -206,9 +201,6 @@ export default function BookingSection({
       // ignore
     }
 
-    const handlePromoToggleEvent = () => {
-      setIsPromoGlobalEnabled(getPromoEnabled());
-    };
     const handleScheduleChangeEvent = () => {
       setSlotCapacityState(getSlotCapacity());
       try {
@@ -218,10 +210,8 @@ export default function BookingSection({
       } catch {}
       setScheduleVersion((v) => v + 1);
     };
-    window.addEventListener("exclusive_promo_changed", handlePromoToggleEvent);
     window.addEventListener("exclusive_schedule_changed", handleScheduleChangeEvent);
     return () => {
-      window.removeEventListener("exclusive_promo_changed", handlePromoToggleEvent);
       window.removeEventListener("exclusive_schedule_changed", handleScheduleChangeEvent);
     };
   }, []);
@@ -340,14 +330,7 @@ export default function BookingSection({
 
   const basePrice = service.prices[vehicleType] || 0;
   const cleanPlateAlpha = normalizePlate(licensePlate);
-  const isPlateEntered = cleanPlateAlpha.length >= 5;
-  const promoCheck = isPlateEntered
-    ? hasPlateUsedPromo(licensePlate, existingBookings)
-    : { used: false, previousBooking: undefined };
-
-  const canApplyPromo = isPromoGlobalEnabled && isPlateEntered && !promoCheck.used && wantPromoDiscount;
-  const discountAmount = canApplyPromo ? Math.round(basePrice * 0.15) : 0;
-  const currentPrice = Math.max(0, basePrice - discountAmount);
+  const currentPrice = basePrice;
 
   const handleBookingSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -391,11 +374,7 @@ export default function BookingSection({
       return;
     }
 
-    // Re-check promo eligibility right before saving
-    const latestCheck = hasPlateUsedPromo(licensePlate, existingBookings);
-    const applyPromoNow = isPromoGlobalEnabled && !latestCheck.used && wantPromoDiscount;
-    const finalDiscount = applyPromoNow ? Math.round(basePrice * 0.15) : 0;
-    const finalPrice = Math.max(0, basePrice - finalDiscount);
+    const finalPrice = basePrice;
 
     setIsSubmitting(true);
 
@@ -412,7 +391,6 @@ export default function BookingSection({
           "[Adicional: Desmanchada y Brillada — Precio a confirmar en sede o por WhatsApp]"
         );
       }
-      if (applyPromoNow) noteParts.push("[Bono Inauguración 15% OFF Aplicado]");
 
       const newBooking = {
         id: `b-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
@@ -422,8 +400,8 @@ export default function BookingSection({
         serviceId: service.id,
         serviceName: finalServiceName,
         originalPrice: basePrice,
-        discountPercent: applyPromoNow ? 15 : 0,
-        promoCode: applyPromoNow ? "INAUGURACION15" : "",
+        discountPercent: 0,
+        promoCode: "",
         price: finalPrice,
         day: selectedDay.fullDateString,
         appointmentDate: selectedDay.isoDate || new Date().toISOString().slice(0, 10),
@@ -480,10 +458,6 @@ export default function BookingSection({
   const getWhatsAppBookingLink = () => {
     if (!bookingConfirmed) return "#";
     const hasDesmanchada = bookingConfirmed.serviceName?.includes("Desmanchada y Brillada");
-    const promoLine =
-      bookingConfirmed.discountPercent > 0
-        ? `🎁 *Bono Aplicado:* 15% OFF Inauguración (-${formatCurrency((bookingConfirmed.originalPrice || bookingConfirmed.price) - bookingConfirmed.price)})\n`
-        : "";
     const desmanchadaPriceNote = hasDesmanchada
       ? ` (+ Desmanchada y Brillada: valor por confirmar en sede o WhatsApp)`
       : "";
@@ -496,7 +470,6 @@ export default function BookingSection({
       `📅 *Fecha:* ${bookingConfirmed.day}\n` +
       `⏰ *Hora:* ${bookingConfirmed.time}\n` +
       `👤 *Cliente:* ${bookingConfirmed.clientName}\n` +
-      promoLine +
       `💰 *Valor Lavado:* ${formatCurrency(bookingConfirmed.price)}${desmanchadaPriceNote}\n\n` +
       `Por favor confirmar recepción. ¡Gracias!`
     );
@@ -853,57 +826,6 @@ export default function BookingSection({
                     />
                     <div className="absolute right-3 top-3 text-xs text-slate-500 font-mono">COL</div>
                   </div>
-
-                  {/* Real-time 15% OFF One-Time Promo Validator by Plate */}
-                  {isPromoGlobalEnabled && (
-                    <div className="mt-2.5">
-                      {!isPlateEntered ? (
-                        <div className="p-2.5 rounded-xl bg-cyan-500/10 border border-cyan-500/25 flex items-center gap-2 text-[11px] text-cyan-300">
-                          <Tag className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                          <span>
-                            Ingresa tu placa para validar tu <strong>Bono de Inauguración 15% OFF</strong> (válido 1 vez por placa).
-                          </span>
-                        </div>
-                      ) : promoCheck.used ? (
-                        <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-2.5 text-xs text-amber-200 animate-in fade-in">
-                          <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                          <div>
-                            <span className="font-bold text-amber-300 block">
-                              Bono 15% OFF ya redimido por esta placa
-                            </span>
-                            <span className="text-[11px] text-slate-300">
-                              La placa <strong className="font-mono text-white">{licensePlate}</strong> ya canjeó su descuento único de inauguración{promoCheck.previousBooking?.code ? ` (Turno ${promoCheck.previousBooking.code})` : ""}. Se aplicará la tarifa estándar.
-                            </span>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between gap-2.5 text-xs animate-in fade-in">
-                          <div className="flex items-start gap-2">
-                            <Sparkles className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                            <div>
-                              <span className="font-bold text-emerald-300 block">
-                                ¡Bono 15% OFF Disponible para {licensePlate}!
-                              </span>
-                              <span className="text-[11px] text-slate-300">
-                                Ahorras <strong>{formatCurrency(Math.round(basePrice * 0.15))}</strong> en esta lavada (uso único).
-                              </span>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setWantPromoDiscount(!wantPromoDiscount)}
-                            className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider shrink-0 transition-all cursor-pointer ${
-                              wantPromoDiscount
-                                ? "bg-emerald-400 text-slate-950 shadow-sm"
-                                : "bg-white/10 text-slate-300 hover:bg-white/15"
-                            }`}
-                          >
-                            {wantPromoDiscount ? "15% Aplicado ✓" : "Usar Bono"}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
                 </div>
 
                 {/* Nombre Input */}
@@ -989,21 +911,6 @@ export default function BookingSection({
                 </div>
 
                 <div className="pt-3 border-t border-white/10 space-y-1.5">
-                  {canApplyPromo && (
-                    <>
-                      <div className="flex justify-between items-center text-xs text-slate-400">
-                        <span>Tarifa Base:</span>
-                        <span className="line-through">{formatCurrency(basePrice)}</span>
-                      </div>
-                      <div className="flex justify-between items-center text-xs text-emerald-400 font-bold">
-                        <span className="flex items-center gap-1">
-                          <Tag className="w-3 h-3" />
-                          <span>Bono Inauguración (15% OFF):</span>
-                        </span>
-                        <span>-{formatCurrency(discountAmount)}</span>
-                      </div>
-                    </>
-                  )}
                   <div className="flex justify-between items-center">
                     <span className="text-xs font-bold text-slate-300">
                       {includeDesmanchada ? "Total Lavado:" : "Total Estimado:"}
