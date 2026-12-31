@@ -7,6 +7,8 @@ export interface IBooking {
   serviceId: string;
   serviceName: string;
   originalPrice?: number;
+  additionalServices?: string[];
+  additionalPrice?: number;
   discountPercent?: number;
   promoCode?: string;
   price: number;
@@ -60,6 +62,15 @@ const BookingSchema = new Schema<IBooking>(
     },
     originalPrice: {
       type: Number,
+      min: 0,
+    },
+    additionalServices: {
+      type: [String],
+      default: [],
+    },
+    additionalPrice: {
+      type: Number,
+      default: 0,
       min: 0,
     },
     discountPercent: {

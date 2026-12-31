@@ -10,6 +10,8 @@ export interface AdminBooking {
   serviceId: string;
   serviceName: string;
   originalPrice?: number;
+  additionalServices?: string[];
+  additionalPrice?: number;
   discountPercent?: number;
   promoCode?: string;
   price: number;
@@ -587,7 +589,16 @@ export function getStoredBookings(): AdminBooking[] {
         vehicleType: (b.vehicleType as VehicleType) || "carro",
         serviceId: b.serviceId || "lavado-full",
         serviceName: b.serviceName || "Lavado Full",
-        originalPrice: typeof b.originalPrice === "number" ? b.originalPrice : (typeof b.price === "number" ? b.price : 40000),
+        originalPrice:
+          typeof b.originalPrice === "number"
+            ? b.originalPrice
+            : Math.max(
+                0,
+                (typeof b.price === "number" ? b.price : 40000) -
+                  (typeof b.additionalPrice === "number" ? b.additionalPrice : 0)
+              ),
+        additionalServices: Array.isArray(b.additionalServices) ? b.additionalServices : [],
+        additionalPrice: typeof b.additionalPrice === "number" ? b.additionalPrice : 0,
         discountPercent: typeof b.discountPercent === "number" ? b.discountPercent : 0,
         promoCode: b.promoCode || "",
         price: typeof b.price === "number" ? b.price : 40000,
@@ -759,6 +770,95 @@ export function updateBookingEmployee(
       body: JSON.stringify({
         id: bookingId,
         assignedEmployee: employeeName,
+      }),
+    }).catch(() => {});
+  }
+
+  return updated;
+}
+
+// Helper: Update additional services, custom additional price, total price, and optional payment state on an existing booking
+export function updateBookingAdditionalServices(params: {
+  bookingId: string;
+  additionalServices: string[];
+  additionalPrice: number;
+  paymentMethod?: AdminBooking["paymentMethod"];
+  isPaid?: boolean;
+}): AdminBooking[] {
+  const { bookingId, additionalServices, additionalPrice, paymentMethod, isPaid } = params;
+  const cleanAddPrice = Math.max(0, Math.round(Number(additionalPrice) || 0));
+  const current = getStoredBookings();
+  let updatedTarget: AdminBooking | undefined;
+
+  const updated = current.map((b) => {
+    if (b.id === bookingId || b.code === bookingId) {
+      // Derive clean base wash name without old "+ ..." suffix
+      const baseServiceObj = SERVICES_LIST.find((s) => s.id === b.serviceId && !s.isAdditional);
+      const rawBaseName = baseServiceObj
+        ? baseServiceObj.name
+        : (b.serviceName || "Lavado").split(" + ")[0].trim();
+
+      const nextServiceName =
+        b.serviceId === "servicios-adicionales"
+          ? additionalServices.length > 0
+            ? `Adicionales: ${additionalServices.join(", ")}`
+            : "Servicios Adicionales"
+          : additionalServices.length > 0
+          ? `${rawBaseName} + ${additionalServices.join(", ")}`
+          : rawBaseName;
+
+      const baseWashPrice =
+        b.serviceId === "servicios-adicionales"
+          ? 0
+          : typeof b.originalPrice === "number"
+          ? b.originalPrice
+          : Math.max(0, (b.price || 0) - (b.additionalPrice || 0));
+
+      const discountFactor =
+        b.discountPercent && b.discountPercent > 0 ? 1 - b.discountPercent / 100 : 1;
+      const effectiveBasePrice = Math.round(baseWashPrice * discountFactor);
+      const nextTotalPrice = Math.max(0, effectiveBasePrice + cleanAddPrice);
+
+      const nextPaymentMethod = paymentMethod !== undefined ? paymentMethod : b.paymentMethod;
+      const nextIsPaid =
+        isPaid !== undefined
+          ? isPaid
+          : paymentMethod !== undefined
+          ? paymentMethod !== "pendiente"
+          : b.isPaid;
+
+      const nextBooking: AdminBooking = {
+        ...b,
+        serviceName: nextServiceName,
+        originalPrice: baseWashPrice,
+        additionalServices,
+        additionalPrice: cleanAddPrice,
+        price: nextTotalPrice,
+        paymentMethod: nextPaymentMethod,
+        isPaid: nextIsPaid,
+        updatedAt: new Date().toISOString(),
+      };
+      updatedTarget = nextBooking;
+      return nextBooking;
+    }
+    return b;
+  });
+
+  if (typeof window !== "undefined" && updatedTarget) {
+    localStorage.setItem(STORAGE_KEY_BOOKINGS, JSON.stringify(updated));
+    fetch("/api/bookings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: updatedTarget.id,
+        code: updatedTarget.code,
+        serviceName: updatedTarget.serviceName,
+        originalPrice: updatedTarget.originalPrice,
+        additionalServices: updatedTarget.additionalServices,
+        additionalPrice: updatedTarget.additionalPrice,
+        price: updatedTarget.price,
+        paymentMethod: updatedTarget.paymentMethod,
+        isPaid: updatedTarget.isPaid,
       }),
     }).catch(() => {});
   }

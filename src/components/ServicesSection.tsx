@@ -1,7 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import { SERVICES_LIST, formatCurrency, ServiceItem } from "@/data/servicesData";
+import {
+  SERVICES_LIST,
+  ADDITIONAL_SERVICES_OPTIONS,
+  formatCurrency,
+  ServiceItem,
+} from "@/data/servicesData";
 import { VehicleType } from "./ThreeVehicleCanvas";
 import { Clock, CheckCircle2, Sparkles, Flame, ShieldAlert, ArrowRight } from "lucide-react";
 
@@ -155,35 +160,43 @@ export default function ServicesSection({ currentVehicle, onSelectService }: Ser
         })}
       </div>
 
-      {/* Optional Add-on Service Banner: Desmanchada y Brillada (No fixed price) */}
+      {/* Optional Add-on Services Banner (7 options, no fixed price) */}
       {additionalService && (
         <div className="mt-8 sm:mt-10 max-w-4xl mx-auto">
           <div className="relative rounded-3xl p-6 sm:p-7 glass-card border-amber-500/30 ring-1 ring-amber-500/20">
             <div className="absolute -top-3.5 right-6 px-3 py-1 rounded-full bg-gradient-to-r from-amber-400 to-amber-600 text-black text-[11px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1">
               <Sparkles className="w-3 h-3 fill-black" />
-              <span>Servicio Adicional Opcional</span>
+              <span>Servicios Adicionales Opcionales</span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
               <div className="md:col-span-7">
                 <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
-                  <Clock className="w-3.5 h-3.5 text-amber-400" />
-                  <span>~{additionalService.durationMinutes} minutos aprox.</span>
-                  <span className="text-slate-600">•</span>
-                  <span className="text-amber-300 font-semibold">Agregable al agendar</span>
+                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                  <span className="text-amber-300 font-semibold">Personaliza tu lavado al agendar</span>
                 </div>
                 <h3 className="text-xl sm:text-2xl font-bold text-white mb-2 tracking-tight">
-                  {additionalService.name}
+                  Tratamientos & Servicios Adicionales
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-400 mb-4 leading-relaxed">
-                  {additionalService.description}
+                  Selecciona uno o varios tratamientos especializados al momento de reservar tu cita con o sin turno previo:
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {additionalService.features.map((feat, idx) => (
-                    <div key={idx} className="flex items-start gap-2 text-xs text-slate-300">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
-                      <span>{feat}</span>
-                    </div>
+                  {ADDITIONAL_SERVICES_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() =>
+                        onSelectService(
+                          { ...additionalService, name: opt.name },
+                          selectedVehicleType
+                        )
+                      }
+                      className="flex items-center gap-2 text-left text-xs text-slate-200 px-3 py-2 rounded-xl bg-white/[0.03] hover:bg-amber-500/15 border border-white/10 hover:border-amber-400/50 transition-all cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      <span className="font-semibold">{opt.name}</span>
+                    </button>
                   ))}
                 </div>
               </div>
@@ -197,15 +210,20 @@ export default function ServicesSection({ currentVehicle, onSelectService }: Ser
                     Precio a confirmar en sede o por WhatsApp
                   </p>
                   <p className="text-xs text-slate-400 mt-1">
-                    El valor varía según el tipo y estado de la pintura de tu vehículo. Puedes marcarlo opcionalmente al agendar tu lavado Sencillo o Full.
+                    El valor varía según el tipo y estado de tu vehículo. Puedes marcar los que desees con un check al agendar tu lavado Sencillo o Full.
                   </p>
                 </div>
 
                 <button
-                  onClick={() => onSelectService({ ...additionalService }, selectedVehicleType)}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold text-xs sm:text-sm bg-amber-500/15 hover:bg-amber-400 hover:text-black text-amber-300 border border-amber-400/40 transition-all duration-300 active:scale-95 group"
+                  onClick={() =>
+                    onSelectService(
+                      { ...additionalService, name: ADDITIONAL_SERVICES_OPTIONS[5].name },
+                      selectedVehicleType
+                    )
+                  }
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold text-xs sm:text-sm bg-amber-500/15 hover:bg-amber-400 hover:text-black text-amber-300 border border-amber-400/40 transition-all duration-300 active:scale-95 group cursor-pointer"
                 >
-                  <span>Agregar al Agendamiento</span>
+                  <span>Elegir Adicionales al Agendar</span>
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </button>
               </div>

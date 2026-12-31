@@ -1,5 +1,20 @@
 export type VehicleType = "carro" | "camioneta" | "moto" | "taxi";
 
+export interface AdditionalServiceOption {
+  id: string;
+  name: string;
+}
+
+export const ADDITIONAL_SERVICES_OPTIONS: AdditionalServiceOption[] = [
+  { id: "limpieza-interior-full", name: "Limpieza de Interior full" },
+  { id: "polichada", name: "Polichada" },
+  { id: "lavado-chasis", name: "Lavado de Chasis" },
+  { id: "brillada", name: "Brillada" },
+  { id: "desmanchada", name: "Desmanchada" },
+  { id: "brillada-desmanchada", name: "Brillada + desmanchada" },
+  { id: "limpieza-motor-full", name: "Limpieza de motor full" },
+];
+
 export interface ServiceItem {
   id: string;
   name: string;

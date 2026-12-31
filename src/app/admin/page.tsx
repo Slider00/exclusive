@@ -44,6 +44,7 @@ import CustomerReceiptModal from "@/components/admin/CustomerReceiptModal";
 import ChangePasswordModal from "@/components/admin/ChangePasswordModal";
 import ProductFormModal from "@/components/admin/ProductFormModal";
 import ManageEmployeesModal from "@/components/admin/ManageEmployeesModal";
+import AdminAdditionalServicesModal from "@/components/admin/AdminAdditionalServicesModal";
 import {
   Car,
   Truck,
@@ -127,6 +128,8 @@ export default function AdminDashboardPage() {
   // Modals
   const [isWalkInOpen, setIsWalkInOpen] = useState<boolean>(false);
   const [isExpenseOpen, setIsExpenseOpen] = useState<boolean>(false);
+  const [isAdditionalServicesOpen, setIsAdditionalServicesOpen] = useState<boolean>(false);
+  const [additionalTargetBooking, setAdditionalTargetBooking] = useState<AdminBooking | null>(null);
   const [isEmployeesModalOpen, setIsEmployeesModalOpen] = useState<boolean>(false);
   const [employeesList, setEmployeesList] = useState<string[]>(DEFAULT_EMPLOYEES);
   const [isProductModalOpen, setIsProductModalOpen] = useState<boolean>(false);
@@ -976,6 +979,14 @@ export default function AdminDashboardPage() {
   const totalRevenue = filteredBookings.reduce((sum, b) => sum + b.price, 0);
   const totalPaidRevenue = filteredBookings.filter((b) => b.isPaid).reduce((sum, b) => sum + b.price, 0);
   const totalPendingRevenue = filteredBookings.filter((b) => !b.isPaid).reduce((sum, b) => sum + b.price, 0);
+  const paidAdditionalRevenue = filteredBookings
+    .filter((b) => b.isPaid)
+    .reduce((sum, b) => sum + (b.additionalPrice || 0), 0);
+
+  const openAdditionalServicesModal = (booking?: AdminBooking) => {
+    setAdditionalTargetBooking(booking || null);
+    setIsAdditionalServicesOpen(true);
+  };
 
   // Total Expenses (based on date-filtered expenses)
   const totalExpenses = filteredExpenses.reduce((sum, e) => sum + e.amount, 0);
@@ -1243,6 +1254,16 @@ export default function AdminDashboardPage() {
                 >
                   <FlaskConical className={`w-3.5 h-3.5 shrink-0 ${isProductsSectionEnabled ? "text-cyan-400" : "text-slate-500"}`} />
                   <span>{isProductsSectionEnabled ? "Productos Web: Visible" : "Productos Web: Oculto"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openAdditionalServicesModal()}
+                  className="h-10 px-3 rounded-xl text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-400/40 hover:border-amber-300 transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  title="Registrar o asignar servicios adicionales con precio libre a la contabilidad"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span>Servicios Adicionales</span>
                 </button>
 
                 <button
@@ -1929,6 +1950,38 @@ export default function AdminDashboardPage() {
                             </select>
                           </div>
 
+                          {/* Quick Additional Services Pricing Button on Kanban Card */}
+                          {canViewFinancials && (
+                            <button
+                              type="button"
+                              onClick={() => openAdditionalServicesModal(b)}
+                              className={`w-full px-2.5 py-1.5 rounded-lg border text-[10px] font-bold flex items-center justify-between gap-1.5 transition-all cursor-pointer ${
+                                (b.additionalServices?.length || 0) > 0 && !(b.additionalPrice && b.additionalPrice > 0)
+                                  ? "bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/60 text-amber-200 animate-pulse"
+                                  : (b.additionalServices?.length || 0) > 0 || (b.additionalPrice || 0) > 0
+                                  ? "bg-amber-500/10 hover:bg-amber-500/20 border-amber-400/35 text-amber-300"
+                                  : "bg-white/[0.03] hover:bg-amber-500/10 border-white/10 hover:border-amber-400/35 text-slate-300 hover:text-amber-300"
+                              }`}
+                              title="Gestionar servicios adicionales y asignar precio libre"
+                            >
+                              <span className="flex items-center gap-1 truncate">
+                                <Sparkles className="w-3 h-3 text-amber-400 shrink-0" />
+                                <span className="truncate">
+                                  {(b.additionalServices?.length || 0) > 0
+                                    ? `Servicios Adicionales (${b.additionalServices!.length})`
+                                    : "Servicios Adicionales"}
+                                </span>
+                              </span>
+                              <span className="font-mono font-black shrink-0">
+                                {(b.additionalPrice || 0) > 0
+                                  ? `+${formatCurrency(b.additionalPrice!)}`
+                                  : (b.additionalServices?.length || 0) > 0
+                                  ? "Poner precio"
+                                  : "+ Agregar"}
+                              </span>
+                            </button>
+                          )}
+
                           {/* Bay & Notes */}
                           <div className="text-[10px] text-slate-400 flex items-center justify-between pt-1 border-t border-white/5">
                             <span className="truncate">{b.bay}</span>
@@ -2194,8 +2247,29 @@ export default function AdminDashboardPage() {
                     </div>
 
                     {/* Action Buttons on Mobile Card */}
-                    <div className="flex items-center justify-between pt-1 border-t border-white/5">
-                      <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-between pt-1 border-t border-white/5 flex-wrap gap-2">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {canViewFinancials && (
+                          <button
+                            type="button"
+                            onClick={() => openAdditionalServicesModal(b)}
+                            className={`px-2.5 py-1 rounded-lg border font-bold text-xs flex items-center gap-1.5 cursor-pointer ${
+                              (b.additionalServices?.length || 0) > 0 && !(b.additionalPrice && b.additionalPrice > 0)
+                                ? "bg-amber-500/20 border-amber-400/60 text-amber-200"
+                                : "bg-amber-500/10 hover:bg-amber-500/20 border-amber-400/30 text-amber-300"
+                            }`}
+                          >
+                            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                            <span>
+                              {(b.additionalPrice || 0) > 0
+                                ? `Adicionales (+${formatCurrency(b.additionalPrice!)})`
+                                : (b.additionalServices?.length || 0) > 0
+                                ? `Adicionales (${b.additionalServices!.length}) • Precio`
+                                : "Servicios Adicionales"}
+                            </span>
+                          </button>
+                        )}
+
                         <button
                           onClick={() => setSelectedReceiptBooking(b)}
                           className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-cyan-500/20 text-slate-300 hover:text-cyan-300 border border-white/10 font-bold text-xs flex items-center gap-1.5"
@@ -2363,7 +2437,29 @@ export default function AdminDashboardPage() {
                           )}
                         </td>
 
-                        <td className="py-3.5 px-4 text-right space-x-2">
+                        <td className="py-3.5 px-4 text-right space-x-1.5 whitespace-nowrap">
+                          {canViewFinancials && (
+                            <button
+                              type="button"
+                              onClick={() => openAdditionalServicesModal(b)}
+                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border font-bold text-[10px] transition-colors cursor-pointer ${
+                                (b.additionalServices?.length || 0) > 0 && !(b.additionalPrice && b.additionalPrice > 0)
+                                  ? "bg-amber-500/25 hover:bg-amber-500/35 text-amber-200 border-amber-400/60"
+                                  : "bg-amber-500/10 hover:bg-amber-500/25 text-amber-300 border-amber-400/30"
+                              }`}
+                              title="Gestionar servicios adicionales y precio libre"
+                            >
+                              <Sparkles className="w-3 h-3 text-amber-400" />
+                              <span>
+                                {(b.additionalPrice || 0) > 0
+                                  ? `+${formatCurrency(b.additionalPrice!)}`
+                                  : (b.additionalServices?.length || 0) > 0
+                                  ? `Adicionales (${b.additionalServices!.length})`
+                                  : "Servicios Adicionales"}
+                              </span>
+                            </button>
+                          )}
+
                           {b.stage === 4 && (
                             <a
                               href={createWhatsAppReadyLink(b)}
@@ -2518,6 +2614,16 @@ export default function AdminDashboardPage() {
                     <span className="text-xs font-semibold text-slate-300">🏦 Transferencia / Tarjeta</span>
                     <span className="text-sm font-black text-white">
                       {formatCurrency(paymentBreakdown.tarjeta)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-amber-500/[0.06] border border-amber-400/20">
+                    <span className="text-xs font-semibold text-amber-200 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      <span>Ingresos por Servicios Adicionales (incluido arriba)</span>
+                    </span>
+                    <span className="text-sm font-black text-amber-300 font-mono">
+                      {formatCurrency(paidAdditionalRevenue)}
                     </span>
                   </div>
                 </div>
@@ -3228,6 +3334,67 @@ export default function AdminDashboardPage() {
               title: "👥 Equipo de Lavadores Actualizado",
               message: `Lista de personal actualizada (${newList.length} operarios).`,
             });
+          }}
+        />
+      )}
+
+      {/* MODAL: SERVICIOS ADICIONALES (PRECIO LIBRE -> CONTABILIDAD) */}
+      {canViewFinancials && (
+        <AdminAdditionalServicesModal
+          isOpen={isAdditionalServicesOpen}
+          onClose={() => {
+            setIsAdditionalServicesOpen(false);
+            setAdditionalTargetBooking(null);
+          }}
+          targetBooking={additionalTargetBooking}
+          activeBookings={bookings.filter((b) => b.stage < 5)}
+          employees={employeesList}
+          onBookingUpdated={(updatedList, updatedTarget, addAmount) => {
+            setBookings(updatedList);
+            pushAdminToast({
+              type: "success",
+              title: "✨ Servicios Adicionales Guardados",
+              message:
+                addAmount > 0
+                  ? `${formatCurrency(addAmount)} guardados (${
+                      updatedTarget.isPaid
+                        ? `contabilizado en ${updatedTarget.paymentMethod === "efectivo" ? "Efectivo" : "Transferencia"}`
+                        : "pendiente por cobrar"
+                    }). Total: ${formatCurrency(updatedTarget.price)}`
+                  : "Servicios adicionales actualizados en el vehículo.",
+              plate: updatedTarget.licensePlate,
+            });
+          }}
+          onStandaloneCreated={(created) => {
+            const key = created.code || created.id;
+            if (key) {
+              knownBookingsRef.current.set(key, {
+                code: created.code,
+                licensePlate: created.licensePlate,
+                day: created.day,
+                time: created.time,
+                serviceName: created.serviceName,
+                clientName: created.clientName,
+                stage: created.stage,
+              });
+            }
+            setBookings((prev) => [
+              created,
+              ...prev.filter((b) => b.id !== created.id && b.code !== created.code),
+            ]);
+            pushAdminToast({
+              type: "success",
+              title: "✨ Servicio Adicional Contabilizado",
+              message: `${created.serviceName} • ${formatCurrency(created.price)} (${
+                created.isPaid
+                  ? created.paymentMethod === "efectivo"
+                    ? "Efectivo en Caja"
+                    : "Transferencia"
+                  : "Pendiente"
+              })`,
+              plate: created.licensePlate,
+            });
+            refreshData();
           }}
         />
       )}

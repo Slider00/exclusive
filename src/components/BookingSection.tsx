@@ -2,7 +2,14 @@
 
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
-import { ServiceItem, SERVICES_LIST, formatCurrency, TIME_SLOTS, BUSINESS_CONFIG } from "@/data/servicesData";
+import {
+  ServiceItem,
+  SERVICES_LIST,
+  ADDITIONAL_SERVICES_OPTIONS,
+  formatCurrency,
+  TIME_SLOTS,
+  BUSINESS_CONFIG,
+} from "@/data/servicesData";
 import {
   normalizePlate,
   getStoredBookings,
@@ -56,9 +63,15 @@ export default function BookingSection({
   // Form State
   const [vehicleType, setVehicleType] = useState<VehicleType>(selectedVehicle);
   const [service, setService] = useState<ServiceItem>(activeService);
-  const [includeDesmanchada, setIncludeDesmanchada] = useState<boolean>(
-    Boolean(selectedService?.isAdditional)
-  );
+  const [selectedAdditionals, setSelectedAdditionals] = useState<string[]>(() => {
+    if (selectedService?.isAdditional) {
+      const matched = ADDITIONAL_SERVICES_OPTIONS.find(
+        (o) => o.name.toLowerCase() === selectedService.name.toLowerCase()
+      );
+      return [matched ? matched.name : "Brillada + desmanchada"];
+    }
+    return [];
+  });
   const [selectedDayIndex, setSelectedDayIndex] = useState<number>(0);
   const [selectedTimeSlot, setSelectedTimeSlot] = useState<string>("");
   const [licensePlate, setLicensePlate] = useState<string>("");
@@ -76,10 +89,22 @@ export default function BookingSection({
     setVehicleType(selectedVehicle);
   }, [selectedVehicle]);
 
+  const toggleAdditionalOption = (name: string) => {
+    setSelectedAdditionals((prev) =>
+      prev.includes(name) ? prev.filter((item) => item !== name) : [...prev, name]
+    );
+  };
+
   useEffect(() => {
     if (selectedService) {
       if (selectedService.isAdditional) {
-        setIncludeDesmanchada(true);
+        const matched = ADDITIONAL_SERVICES_OPTIONS.find(
+          (o) => o.name.toLowerCase() === selectedService.name.toLowerCase()
+        );
+        const targetName = matched ? matched.name : "Brillada + desmanchada";
+        setSelectedAdditionals((prev) =>
+          prev.includes(targetName) ? prev : [...prev, targetName]
+        );
         const firstMain = SERVICES_LIST.find(
           (s) => !s.isAdditional && s.prices[selectedVehicle] > 0
         );
@@ -381,14 +406,15 @@ export default function BookingSection({
     // Simulate instant local reservation storage
     setTimeout(() => {
       const bookingCode = `EXC-${Math.floor(100000 + Math.random() * 900000)}`;
-      const finalServiceName = includeDesmanchada
-        ? `${service.name} + Desmanchada y Brillada`
-        : service.name;
+      const finalServiceName =
+        selectedAdditionals.length > 0
+          ? `${service.name} + ${selectedAdditionals.join(", ")}`
+          : service.name;
       const noteParts: string[] = [];
       if (clientNotes.trim()) noteParts.push(clientNotes.trim());
-      if (includeDesmanchada) {
+      if (selectedAdditionals.length > 0) {
         noteParts.push(
-          "[Adicional: Desmanchada y Brillada — Precio a confirmar en sede o por WhatsApp]"
+          `[Adicionales: ${selectedAdditionals.join(", ")} — Precio a confirmar en sede o WhatsApp]`
         );
       }
 
@@ -400,6 +426,8 @@ export default function BookingSection({
         serviceId: service.id,
         serviceName: finalServiceName,
         originalPrice: basePrice,
+        additionalServices: selectedAdditionals,
+        additionalPrice: 0,
         discountPercent: 0,
         promoCode: "",
         price: finalPrice,
@@ -457,9 +485,12 @@ export default function BookingSection({
   // WhatsApp pre-filled message generator
   const getWhatsAppBookingLink = () => {
     if (!bookingConfirmed) return "#";
-    const hasDesmanchada = bookingConfirmed.serviceName?.includes("Desmanchada y Brillada");
-    const desmanchadaPriceNote = hasDesmanchada
-      ? ` (+ Desmanchada y Brillada: valor por confirmar en sede o WhatsApp)`
+    const addList: string[] = Array.isArray(bookingConfirmed.additionalServices)
+      ? bookingConfirmed.additionalServices
+      : [];
+    const hasAdditionals = addList.length > 0;
+    const additionalsPriceNote = hasAdditionals
+      ? ` (+ Adicionales: ${addList.join(", ")} — valor por confirmar en sede o WhatsApp)`
       : "";
     const text = encodeURIComponent(
       `¡Hola Exclusive Detailing! Acabo de agendar una cita.\n\n` +
@@ -470,7 +501,7 @@ export default function BookingSection({
       `📅 *Fecha:* ${bookingConfirmed.day}\n` +
       `⏰ *Hora:* ${bookingConfirmed.time}\n` +
       `👤 *Cliente:* ${bookingConfirmed.clientName}\n` +
-      `💰 *Valor Lavado:* ${formatCurrency(bookingConfirmed.price)}${desmanchadaPriceNote}\n\n` +
+      `💰 *Valor Lavado:* ${formatCurrency(bookingConfirmed.price)}${additionalsPriceNote}\n\n` +
       `Por favor confirmar recepción. ¡Gracias!`
     );
     // WhatsApp phone number configured in BUSINESS_CONFIG (src/data/servicesData.ts)
@@ -569,35 +600,54 @@ export default function BookingSection({
                   ))}
                 </div>
 
-                {/* Optional Add-on Checkbox: Desmanchada y Brillada (No price shown) */}
-                <label
-                  className={`mt-3 flex items-start gap-3 p-3.5 rounded-2xl border cursor-pointer transition-all select-none ${
-                    includeDesmanchada
-                      ? "bg-amber-500/10 border-amber-400/70 ring-1 ring-amber-400/40 text-white"
-                      : "bg-white/[0.03] border-white/10 text-slate-300 hover:border-slate-600 hover:bg-white/[0.05]"
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={includeDesmanchada}
-                    onChange={(e) => setIncludeDesmanchada(e.target.checked)}
-                    className="mt-0.5 w-4 h-4 rounded accent-amber-400 border-white/20 bg-black/50 shrink-0 cursor-pointer"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                        Agregar Desmanchada y Brillada
+                {/* Optional Add-on Services Multi-Select Checkboxes (No price shown) */}
+                <div className="mt-3.5 p-4 rounded-2xl bg-white/[0.02] border border-white/10 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+                      <span className="text-xs font-bold text-white uppercase tracking-wider">
+                        Servicios Adicionales
                       </span>
                       <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300">
                         Adicional Opcional
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
-                      El valor se indica en sede o por WhatsApp, ya que varía según el tipo y estado del vehículo.
-                    </p>
+                    {selectedAdditionals.length > 0 && (
+                      <span className="text-[11px] font-bold text-amber-300">
+                        {selectedAdditionals.length}{" "}
+                        {selectedAdditionals.length === 1 ? "seleccionado" : "seleccionados"}
+                      </span>
+                    )}
                   </div>
-                </label>
+
+                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                    El valor de los adicionales se indica en sede o por WhatsApp según el tipo y estado del vehículo.
+                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {ADDITIONAL_SERVICES_OPTIONS.map((opt) => {
+                      const isChecked = selectedAdditionals.includes(opt.name);
+                      return (
+                        <label
+                          key={opt.id}
+                          className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-all select-none ${
+                            isChecked
+                              ? "bg-amber-500/15 border-amber-400/70 text-white shadow-sm"
+                              : "bg-black/30 border-white/10 text-slate-300 hover:border-slate-600 hover:bg-white/[0.04]"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleAdditionalOption(opt.name)}
+                            className="w-4 h-4 rounded accent-amber-400 border-white/20 bg-black/50 shrink-0 cursor-pointer"
+                          />
+                          <span className="text-xs font-semibold leading-tight">{opt.name}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
               {/* STEP 3: Calendario de la Semana y Días Futuros */}
@@ -885,14 +935,14 @@ export default function BookingSection({
                     <span>Tratamiento:</span>
                     <span className="font-semibold text-white">{service.name}</span>
                   </div>
-                  {includeDesmanchada && (
+                  {selectedAdditionals.length > 0 && (
                     <div className="flex justify-between items-start gap-2 text-amber-300">
                       <span className="flex items-center gap-1 shrink-0">
                         <Sparkles className="w-3 h-3 shrink-0" />
-                        <span>Adicional:</span>
+                        <span>Adicionales:</span>
                       </span>
                       <span className="font-semibold text-right">
-                        Desmanchada y Brillada (Precio en sede / WhatsApp)
+                        {selectedAdditionals.join(", ")} (Precio en sede / WhatsApp)
                       </span>
                     </div>
                   )}
@@ -913,13 +963,13 @@ export default function BookingSection({
                 <div className="pt-3 border-t border-white/10 space-y-1.5">
                   <div className="flex justify-between items-center">
                     <span className="text-xs font-bold text-slate-300">
-                      {includeDesmanchada ? "Total Lavado:" : "Total Estimado:"}
+                      {selectedAdditionals.length > 0 ? "Total Lavado:" : "Total Estimado:"}
                     </span>
                     <span className="text-2xl font-black text-white">{formatCurrency(currentPrice)}</span>
                   </div>
-                  {includeDesmanchada && (
+                  {selectedAdditionals.length > 0 && (
                     <p className="text-[10px] text-amber-300/90 text-right">
-                      * Valor de Desmanchada y Brillada se confirma en sede o por WhatsApp.
+                      * Valor de adicionales se confirma en sede o por WhatsApp.
                     </p>
                   )}
                 </div>
@@ -1017,16 +1067,18 @@ export default function BookingSection({
                 </div>
                 <div className="text-right">
                   <span className="text-slate-400 block text-[11px]">
-                    {bookingConfirmed.serviceName?.includes("Desmanchada y Brillada")
+                    {Array.isArray(bookingConfirmed.additionalServices) &&
+                    bookingConfirmed.additionalServices.length > 0
                       ? "Total Lavado (Sitio):"
                       : "Total a Pagar en Sitio:"}
                   </span>
                   <span className="text-xl font-black text-emerald-400">{formatCurrency(bookingConfirmed.price)}</span>
-                  {bookingConfirmed.serviceName?.includes("Desmanchada y Brillada") && (
-                    <span className="block text-[10px] text-amber-300">
-                      + Adicional a confirmar en sede / WhatsApp
-                    </span>
-                  )}
+                  {Array.isArray(bookingConfirmed.additionalServices) &&
+                    bookingConfirmed.additionalServices.length > 0 && (
+                      <span className="block text-[10px] text-amber-300">
+                        + Adicionales a confirmar en sede / WhatsApp
+                      </span>
+                    )}
                 </div>
               </div>
             </div>
@@ -1069,7 +1121,7 @@ export default function BookingSection({
                 setSelectedTimeSlot("");
                 setLicensePlate("");
                 setClientNotes("");
-                setIncludeDesmanchada(false);
+                setSelectedAdditionals([]);
               }}
               className="w-full py-3 rounded-xl font-semibold text-xs bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition-colors"
             >

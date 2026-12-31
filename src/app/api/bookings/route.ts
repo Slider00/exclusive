@@ -35,6 +35,8 @@ export async function GET() {
       serviceId: b.serviceId,
       serviceName: b.serviceName,
       originalPrice: b.originalPrice ?? b.price,
+      additionalServices: Array.isArray(b.additionalServices) ? b.additionalServices : [],
+      additionalPrice: typeof b.additionalPrice === "number" ? b.additionalPrice : 0,
       discountPercent: b.discountPercent || 0,
       promoCode: b.promoCode || "",
       price: b.price,
@@ -96,8 +98,18 @@ export async function POST(req: NextRequest) {
 
     const discountPercent = 0;
     const promoCode = "";
-    const originalPrice = Number(data.originalPrice) || Number(data.price) || 0;
-    const finalPrice = Number(data.price) || originalPrice;
+    const additionalServices = Array.isArray(data.additionalServices)
+      ? data.additionalServices.map((s: any) => String(s).trim()).filter(Boolean)
+      : [];
+    const additionalPrice = Math.max(0, Number(data.additionalPrice) || 0);
+    const originalPrice =
+      data.originalPrice !== undefined
+        ? Math.max(0, Number(data.originalPrice) || 0)
+        : Math.max(0, (Number(data.price) || 0) - additionalPrice);
+    const finalPrice =
+      data.price !== undefined
+        ? Math.max(0, Number(data.price) || 0)
+        : originalPrice + additionalPrice;
 
     const newBooking: any = await Booking.create({
       code,
@@ -106,6 +118,8 @@ export async function POST(req: NextRequest) {
       serviceId: data.serviceId || "lavado-full",
       serviceName: data.serviceName || "Lavado Full",
       originalPrice,
+      additionalServices,
+      additionalPrice,
       discountPercent,
       promoCode,
       price: finalPrice,
@@ -134,6 +148,8 @@ export async function POST(req: NextRequest) {
         serviceId: newBooking.serviceId,
         serviceName: newBooking.serviceName,
         originalPrice: newBooking.originalPrice,
+        additionalServices: newBooking.additionalServices || [],
+        additionalPrice: newBooking.additionalPrice || 0,
         discountPercent: newBooking.discountPercent,
         promoCode: newBooking.promoCode,
         price: newBooking.price,
@@ -180,6 +196,11 @@ export async function PUT(req: NextRequest) {
       appointmentDate,
       time,
       clientNotes,
+      serviceName,
+      originalPrice,
+      additionalServices,
+      additionalPrice,
+      price,
     } = data;
 
     if (!isMongoConfigured()) {
@@ -211,6 +232,13 @@ export async function PUT(req: NextRequest) {
     if (appointmentDate !== undefined) updateFields.appointmentDate = appointmentDate;
     if (time !== undefined) updateFields.time = time;
     if (clientNotes !== undefined) updateFields.clientNotes = clientNotes;
+    if (serviceName !== undefined) updateFields.serviceName = serviceName;
+    if (originalPrice !== undefined) updateFields.originalPrice = Math.max(0, Number(originalPrice) || 0);
+    if (Array.isArray(additionalServices)) {
+      updateFields.additionalServices = additionalServices.map((s: any) => String(s).trim()).filter(Boolean);
+    }
+    if (additionalPrice !== undefined) updateFields.additionalPrice = Math.max(0, Number(additionalPrice) || 0);
+    if (price !== undefined) updateFields.price = Math.max(0, Number(price) || 0);
 
     const updated = await Booking.findOneAndUpdate(query, updateFields, {
       new: true,

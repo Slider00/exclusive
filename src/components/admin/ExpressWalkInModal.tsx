@@ -1,7 +1,12 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { VehicleType, SERVICES_LIST, formatCurrency } from "@/data/servicesData";
+import {
+  VehicleType,
+  SERVICES_LIST,
+  ADDITIONAL_SERVICES_OPTIONS,
+  formatCurrency,
+} from "@/data/servicesData";
 import {
   AdminBooking,
   saveNewBooking,
@@ -57,7 +62,8 @@ export default function ExpressWalkInModal({
   const [licensePlate, setLicensePlate] = useState("");
   const [vehicleType, setVehicleType] = useState<VehicleType>("carro");
   const [selectedServiceId, setSelectedServiceId] = useState("lavada-full");
-  const [includeDesmanchada, setIncludeDesmanchada] = useState(false);
+  const [selectedAdditionals, setSelectedAdditionals] = useState<string[]>([]);
+  const [additionalPriceInput, setAdditionalPriceInput] = useState("");
   const [clientName, setClientName] = useState("");
   const [clientPhone, setClientPhone] = useState("");
   const [bay, setBay] = useState("Bahía 1 (Lavado)");
@@ -82,7 +88,8 @@ export default function ExpressWalkInModal({
     if (!isOpen) {
       lastAutoFilledPlateRef.current = "";
       setMatchedClient(null);
-      setIncludeDesmanchada(false);
+      setSelectedAdditionals([]);
+      setAdditionalPriceInput("");
       return;
     }
 
@@ -156,7 +163,17 @@ export default function ExpressWalkInModal({
     availableServices.find((s) => s.id === selectedServiceId) ||
     availableServices[0];
   const basePrice = activeService ? activeService.prices[vehicleType] : 0;
-  const price = basePrice;
+  const parsedAdditionalPrice =
+    selectedAdditionals.length > 0
+      ? Math.max(0, Math.round(Number(additionalPriceInput.replace(/\D/g, "")) || 0))
+      : 0;
+  const price = basePrice + parsedAdditionalPrice;
+
+  const toggleAdditionalOption = (name: string) => {
+    setSelectedAdditionals((prev) =>
+      prev.includes(name) ? prev.filter((item) => item !== name) : [...prev, name]
+    );
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -173,7 +190,7 @@ export default function ExpressWalkInModal({
     }
 
     const cleanPlate = licensePlate.trim().toUpperCase();
-    const finalPrice = basePrice;
+    const finalPrice = basePrice + parsedAdditionalPrice;
 
     const isWalkIn = entryMode === "walkin";
     const colIso = getColombiaNow().isoDate;
@@ -190,14 +207,17 @@ export default function ExpressWalkInModal({
     setIsSubmitting(true);
 
     try {
-      const finalServiceName = includeDesmanchada
-        ? `${activeService.name} + Desmanchada y Brillada`
-        : activeService.name;
+      const finalServiceName =
+        selectedAdditionals.length > 0
+          ? `${activeService.name} + ${selectedAdditionals.join(", ")}`
+          : activeService.name;
       const noteParts: string[] = [];
       if (clientNotes.trim()) noteParts.push(clientNotes.trim());
-      if (includeDesmanchada) {
+      if (selectedAdditionals.length > 0) {
         noteParts.push(
-          "[Adicional: Desmanchada y Brillada — Precio a confirmar en sede o por WhatsApp]"
+          parsedAdditionalPrice > 0
+            ? `[Adicionales: ${selectedAdditionals.join(", ")} (${formatCurrency(parsedAdditionalPrice)})]`
+            : `[Adicionales: ${selectedAdditionals.join(", ")} — Precio por definir]`
         );
       }
 
@@ -207,6 +227,8 @@ export default function ExpressWalkInModal({
         serviceId: activeService.id,
         serviceName: finalServiceName,
         originalPrice: basePrice,
+        additionalServices: selectedAdditionals,
+        additionalPrice: parsedAdditionalPrice,
         discountPercent: 0,
         promoCode: "",
         price: finalPrice,
@@ -232,7 +254,8 @@ export default function ExpressWalkInModal({
       setClientName("");
       setClientPhone("");
       setClientNotes("");
-      setIncludeDesmanchada(false);
+      setSelectedAdditionals([]);
+      setAdditionalPriceInput("");
       setMatchedClient(null);
       lastAutoFilledPlateRef.current = "";
     } finally {
@@ -456,35 +479,68 @@ export default function ExpressWalkInModal({
               })}
             </div>
 
-            {/* Optional Add-on Checkbox: Desmanchada y Brillada (No price shown) */}
-            <label
-              className={`mt-2.5 flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all select-none ${
-                includeDesmanchada
-                  ? "bg-amber-500/15 border-amber-400/70 text-white"
-                  : "bg-white/[0.03] border-white/10 text-slate-300 hover:border-white/25"
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={includeDesmanchada}
-                onChange={(e) => setIncludeDesmanchada(e.target.checked)}
-                className="mt-0.5 w-4 h-4 rounded accent-amber-400 border-white/20 bg-black/50 shrink-0 cursor-pointer"
-              />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    Agregar Desmanchada y Brillada
-                  </span>
+            {/* Optional Add-on Services Multi-Select Checkboxes + Optional Custom Price */}
+            <div className="mt-3 p-3.5 rounded-2xl bg-white/[0.02] border border-white/10 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  Servicios Adicionales
                   <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/30 text-amber-300">
                     Adicional Opcional
                   </span>
-                </div>
-                <p className="text-[10px] text-slate-400 mt-0.5">
-                  El valor se indica en sede o por WhatsApp según el tipo y estado del vehículo.
-                </p>
+                </span>
+                {selectedAdditionals.length > 0 && (
+                  <span className="text-[10px] font-bold text-amber-300">
+                    {selectedAdditionals.length} seleccionado(s)
+                  </span>
+                )}
               </div>
-            </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {ADDITIONAL_SERVICES_OPTIONS.map((opt) => {
+                  const isChecked = selectedAdditionals.includes(opt.name);
+                  return (
+                    <label
+                      key={opt.id}
+                      className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-all select-none ${
+                        isChecked
+                          ? "bg-amber-500/15 border-amber-400/70 text-white"
+                          : "bg-black/40 border-white/10 text-slate-300 hover:border-white/25"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={() => toggleAdditionalOption(opt.name)}
+                        className="w-4 h-4 rounded accent-amber-400 border-white/20 bg-black/50 shrink-0 cursor-pointer"
+                      />
+                      <span className="text-xs font-semibold leading-tight">{opt.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+
+              {selectedAdditionals.length > 0 && canViewFinancials && (
+                <div className="pt-2 border-t border-white/10">
+                  <label className="text-[11px] uppercase font-bold text-amber-300 block mb-1">
+                    Precio Libre de los Adicionales ($ COP — Opcional ahora o después)
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-amber-400">
+                      $
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="Ej: 80000 (o déjalo vacío para asignarlo luego)"
+                      value={additionalPriceInput}
+                      onChange={(e) => setAdditionalPriceInput(e.target.value.replace(/[^\d.]/g, ""))}
+                      className="w-full pl-8 pr-4 py-2 rounded-xl bg-black/60 border border-amber-400/40 text-white text-xs font-mono focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* 3. Datos del Cliente */}
@@ -633,16 +689,20 @@ export default function ExpressWalkInModal({
               {canViewFinancials ? (
                 <>
                   <span className="text-[11px] text-slate-400 uppercase font-bold tracking-wider">
-                    {includeDesmanchada ? "Total Lavado" : "Total a Cobrar"}
+                    {selectedAdditionals.length > 0 && parsedAdditionalPrice === 0
+                      ? "Total Lavado"
+                      : "Total a Cobrar"}
                   </span>
                   <div className="flex items-baseline gap-2">
                     <p className="text-2xl sm:text-3xl font-black text-cyan-400 font-mono">
                       {formatCurrency(price)}
                     </p>
                   </div>
-                  {includeDesmanchada && (
+                  {selectedAdditionals.length > 0 && (
                     <span className="block text-[10px] text-amber-300 font-semibold mt-0.5">
-                      + Desmanchada y Brillada (valor a confirmar)
+                      {parsedAdditionalPrice > 0
+                        ? `Incluye ${formatCurrency(parsedAdditionalPrice)} de adicionales`
+                        : `+ ${selectedAdditionals.length} adicional(es) (valor por definir)`}
                     </span>
                   )}
                 </>
@@ -650,8 +710,8 @@ export default function ExpressWalkInModal({
                 <>
                   <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Servicio Asignado</span>
                   <p className="text-sm sm:text-base font-bold text-cyan-400">
-                    {includeDesmanchada
-                      ? `${activeService.name} + Desmanchada y Brillada`
+                    {selectedAdditionals.length > 0
+                      ? `${activeService.name} + ${selectedAdditionals.join(", ")}`
                       : activeService.name}
                   </p>
                 </>

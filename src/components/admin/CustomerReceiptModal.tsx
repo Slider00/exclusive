@@ -281,12 +281,39 @@ export default function CustomerReceiptModal({
           {/* 5. TOTALS & FINANCIAL SUMMARY */}
           {canViewFinancials ? (
             <div className="py-3.5 border-b border-dashed border-slate-300 space-y-1.5 text-xs">
-              <div className="flex justify-between text-slate-600">
-                <span>Subtotal:</span>
-                <span className="font-mono">
-                  {formatCurrency(booking.originalPrice || booking.price || 0)}
-                </span>
-              </div>
+              {(booking.originalPrice ?? 0) > 0 && (
+                <div className="flex justify-between text-slate-600">
+                  <span>Lavado Base:</span>
+                  <span className="font-mono">
+                    {formatCurrency(booking.originalPrice || 0)}
+                  </span>
+                </div>
+              )}
+              {((Array.isArray(booking.additionalServices) && booking.additionalServices.length > 0) ||
+                (booking.additionalPrice || 0) > 0) && (
+                <div className="flex justify-between text-slate-600 gap-2">
+                  <span>
+                    Servicios Adicionales
+                    {Array.isArray(booking.additionalServices) && booking.additionalServices.length > 0
+                      ? ` (${booking.additionalServices.join(", ")})`
+                      : ""}
+                    :
+                  </span>
+                  <span className="font-mono font-semibold text-amber-700 shrink-0">
+                    {(booking.additionalPrice || 0) > 0
+                      ? formatCurrency(booking.additionalPrice || 0)
+                      : "A confirmar"}
+                  </span>
+                </div>
+              )}
+              {(booking.originalPrice ?? 0) === 0 && (booking.additionalPrice ?? 0) === 0 && (
+                <div className="flex justify-between text-slate-600">
+                  <span>Subtotal:</span>
+                  <span className="font-mono">
+                    {formatCurrency(booking.price || 0)}
+                  </span>
+                </div>
+              )}
               {Boolean(booking.discountPercent && booking.discountPercent > 0) && (
                 <div className="flex justify-between text-slate-600">
                   <span>
